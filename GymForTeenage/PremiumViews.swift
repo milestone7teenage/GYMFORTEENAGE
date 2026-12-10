@@ -91,6 +91,8 @@ enum HomeCardVisibility {
     static let heightKey = "homeShowHeight"
     static let waterKey = "homeShowWater"
     static let creatineKey = "homeShowCreatine"
+    static let oneTimeTasksKey = "homeShowOneTimeTasks"
+    static let recurringTasksKey = "homeShowRecurringTasks"
 }
 
 struct PremiumHomeView: View {
@@ -101,6 +103,8 @@ struct PremiumHomeView: View {
     @AppStorage(HomeCardVisibility.heightKey) private var showHeight = true
     @AppStorage(HomeCardVisibility.waterKey) private var showWater = true
     @AppStorage(HomeCardVisibility.creatineKey) private var showCreatine = true
+    @AppStorage(HomeCardVisibility.oneTimeTasksKey) private var showOneTimeTasksCard = true
+    @AppStorage(HomeCardVisibility.recurringTasksKey) private var showRecurringTasksCard = true
     @State private var showMeasure = false
     @State private var kind = "weight"
     @State private var value = ""
@@ -124,7 +128,7 @@ struct PremiumHomeView: View {
                     workoutCarousel
                     if showWater { waterCard }
                     if showCreatine { creatineCard }
-                    tasksSection
+                    if showOneTimeTasksCard || showRecurringTasksCard { tasksSection }
                 }
                 .padding(.horizontal, 20).padding(.top, 14).padding(.bottom, 112)
                 .sheet(isPresented: $showOneTimeTasks) {
@@ -245,8 +249,19 @@ struct PremiumHomeView: View {
                         Text(workout.title).font(.caption).foregroundStyle(TeenTheme.muted)
                     }
                 }
+                .frame(maxWidth: .infinity, minHeight: workoutCardMinHeight, alignment: .leading)
             }
         }.buttonStyle(TeenPressStyle())
+    }
+    /// Минимальная высота плашки тренировки: растёт, когда дополнительные блоки на «Главной» скрыты.
+    private var workoutCardMinHeight: CGFloat {
+        let visibleExtras = [showWater, showCreatine, showOneTimeTasksCard, showRecurringTasksCard].filter { $0 }.count
+        switch visibleExtras {
+        case 0: return 150
+        case 1: return 112
+        case 2: return 84
+        default: return 0
+        }
     }
     private var waterCard: some View {
         TeenCard {
@@ -294,19 +309,23 @@ struct PremiumHomeView: View {
     
     private var tasksSection: some View {
         HStack(spacing: 12) {
-            Button {
-                showOneTimeTasks = true
-            } label: {
-                taskCard(title: "Разовая", icon: "checklist")
+            if showOneTimeTasksCard {
+                Button {
+                    showOneTimeTasks = true
+                } label: {
+                    taskCard(title: "Разовая", icon: "checklist")
+                }
+                .buttonStyle(TeenPressStyle())
             }
-            .buttonStyle(TeenPressStyle())
             
-            Button {
-                showRecurringTasks = true
-            } label: {
-                taskCard(title: "Регулярная", icon: "repeat")
+            if showRecurringTasksCard {
+                Button {
+                    showRecurringTasks = true
+                } label: {
+                    taskCard(title: "Регулярная", icon: "repeat")
+                }
+                .buttonStyle(TeenPressStyle())
             }
-            .buttonStyle(TeenPressStyle())
         }
     }
     
@@ -910,6 +929,8 @@ struct PremiumSettingsView: View {
     @AppStorage(HomeCardVisibility.heightKey) private var showHomeHeight = true
     @AppStorage(HomeCardVisibility.waterKey) private var showHomeWater = true
     @AppStorage(HomeCardVisibility.creatineKey) private var showHomeCreatine = true
+    @AppStorage(HomeCardVisibility.oneTimeTasksKey) private var showHomeOneTimeTasks = true
+    @AppStorage(HomeCardVisibility.recurringTasksKey) private var showHomeRecurringTasks = true
     private let aiKeyStore: AIKeyStore = AIKeychainStore()
     @State private var aiKeyInput = ""
     @State private var aiKeyAvailability: AIKeyAvailability = .unknown
@@ -962,6 +983,10 @@ struct PremiumSettingsView: View {
                     homeToggleRow("Вода", icon: "drop.fill", tint: TeenTheme.ice, isOn: $showHomeWater)
                     divider
                     homeToggleRow("Креатин", icon: "pills.fill", tint: TeenTheme.lime, isOn: $showHomeCreatine)
+                    divider
+                    homeToggleRow("Разовые задачи", icon: "checklist", tint: TeenTheme.ice, isOn: $showHomeOneTimeTasks)
+                    divider
+                    homeToggleRow("Регулярные задачи", icon: "repeat", tint: TeenTheme.lime, isOn: $showHomeRecurringTasks)
                 } }
             }
             collapsibleTitle("данные", isExpanded: $isDataExpanded)
