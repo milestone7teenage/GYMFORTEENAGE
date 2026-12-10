@@ -246,22 +246,16 @@ struct PremiumHomeView: View {
                     Text(dayOfWeek).font(.system(.title2, design: .rounded, weight: .bold)).foregroundStyle(active ? TeenTheme.lime : (isSelected ? TeenTheme.lime : .white)).frame(width: 42, height: 42).background((active ? TeenTheme.lime : (isSelected ? TeenTheme.lime : .white)).opacity(0.13), in: Circle())
                     VStack(alignment: .leading, spacing: 3) {
                         Text("Тренировка \(ordinal)").font(.headline)
-                        Text(workout.title).font(.caption).foregroundStyle(TeenTheme.muted)
                     }
                 }
                 .frame(maxWidth: .infinity, minHeight: workoutCardMinHeight, alignment: .leading)
             }
         }.buttonStyle(TeenPressStyle())
     }
-    /// Минимальная высота плашки тренировки: растёт, когда дополнительные блоки на «Главной» скрыты.
+    /// Минимальная высота плашки тренировки: увеличивается только когда все дополнительные блоки на «Главной» отключены.
     private var workoutCardMinHeight: CGFloat {
-        let visibleExtras = [showWater, showCreatine, showOneTimeTasksCard, showRecurringTasksCard].filter { $0 }.count
-        switch visibleExtras {
-        case 0: return 150
-        case 1: return 112
-        case 2: return 84
-        default: return 0
-        }
+        let anyExtraVisible = showWater || showCreatine || showOneTimeTasksCard || showRecurringTasksCard
+        return anyExtraVisible ? 0 : 150
     }
     private var waterCard: some View {
         TeenCard {
@@ -706,7 +700,7 @@ struct PremiumStatisticsView: View {
                 if hasData(for: ex) { chartSection(for: ex) } else { noDataSection() }
                 summaryCards(for: ex)
             } else {
-                TeenCard { TeenEmpty(icon: "dumbbell", title: "Выбери упражнение", detail: "Здесь появится график прогрессии веса, тоннажа и подходов.") }
+                overallSummaryCards
             }
             waterSection
             measureChart(kind: "weight", title: "вес", tint: TeenTheme.lime)
@@ -891,6 +885,15 @@ struct PremiumStatisticsView: View {
         return HStack(spacing: 8) {
             CompactMetric(title: "последний вес", value: latestWeight.map { "\($0.formatted(.number.precision(.fractionLength(0...0)))) кг" } ?? "—", icon: "dumbbell", tint: TeenTheme.lime)
             CompactMetric(title: "лучший тоннаж", value: bestTonnage.map { "\($0.formatted(.number.precision(.fractionLength(0...0)))) кг·повт." } ?? "—", icon: "trophy", tint: TeenTheme.lime)
+        }
+    }
+    /// Общая статистика по всем упражнениям (когда упражнение не выбрано).
+    private var overallSummaryCards: some View {
+        let logs = store.records.flatMap { $0.exercises }
+        let totalTonnage = logs.reduce(0) { $0 + metricValue(for: $1, type: .tonnage) }
+        return HStack(spacing: 8) {
+            CompactMetric(title: "тренировок", value: "\(store.records.count)", icon: "list.bullet.rectangle", tint: TeenTheme.lime)
+            CompactMetric(title: "общий тоннаж", value: "\(totalTonnage.formatted(.number.precision(.fractionLength(0...0)))) кг·повт.", icon: "trophy", tint: TeenTheme.lime)
         }
     }
     private func waterDays() -> [WaterDay] {

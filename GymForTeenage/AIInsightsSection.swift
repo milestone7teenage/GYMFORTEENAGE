@@ -52,19 +52,11 @@ struct AIInsightsSection: View {
                             }
                         }
                     }
-                    if coordinator.state.isStale {
-                        Label("Сохранённая сводка может быть неактуальной", systemImage: "clock.arrow.circlepath")
-                            .font(.caption2).foregroundStyle(TeenTheme.muted)
-                    }
                 }
 
                 if let keychainError {
                     Label(keychainError, systemImage: "exclamationmark.triangle.fill")
                         .font(.caption).foregroundStyle(.orange).fixedSize(horizontal: false, vertical: true)
-                } else if let message = coordinator.state.message {
-                    Text(message).font(.caption).foregroundStyle(TeenTheme.muted).fixedSize(horizontal: false, vertical: true)
-                } else {
-                    statusText
                 }
             }
         }
@@ -94,28 +86,6 @@ struct AIInsightsSection: View {
             AIConsentSheet(requiredCategories: coordinator.requiredConsentCategories, initialCategories: consentStore.consentedCategories)
                 .environment(consentStore)
         }
-    }
-
-    private var statusText: some View {
-        Group {
-            switch coordinator.state.availability {
-            case .disabled:
-                Text("teenage coach выключен. Его можно включить в настройках.")
-            case .missingKey:
-                Text("Сначала добавь API-ключ в настройках.")
-            case .consentRequired:
-                Text("Перед анализом можно выбрать, какие показатели разрешено отправлять.")
-            case .loading:
-                Text("Готовим сводку из локально рассчитанных показателей…")
-            case .ready:
-                Text("Показатели рассчитаны приложением; текст — пояснение teenage coach.")
-            case .noData:
-                Text("Заверши тренировку, чтобы появилась недельная сводка.")
-            case .failed:
-                Text("Не удалось обновить сводку. Предыдущая версия сохранена.")
-            }
-        }
-        .font(.caption).foregroundStyle(TeenTheme.muted).fixedSize(horizontal: false, vertical: true)
     }
 
     private var showsAction: Bool {
