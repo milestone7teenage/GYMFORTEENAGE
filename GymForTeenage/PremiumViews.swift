@@ -57,8 +57,31 @@ private struct PremiumTabBar: View {
                 }.buttonStyle(TeenPressStyle())
             }
         }
-        .padding(6).background(.ultraThinMaterial, in: Capsule())
+        .padding(6)
+        .modifier(TabBarGlassBackground())
         .overlay(Capsule().stroke(TeenTheme.line, lineWidth: 1))
+        .overlay(
+            Capsule().stroke(
+                LinearGradient(colors: [.white.opacity(0.35), .clear, .white.opacity(0.08)], startPoint: .topLeading, endPoint: .bottomTrailing),
+                lineWidth: 0.8
+            )
+        )
+    }
+}
+
+/// Стеклянный фон таббара: Liquid Glass на iOS 26+ (сборка с Xcode 26 / Swift 6.2),
+/// иначе полупрозрачный материал с размытием.
+private struct TabBarGlassBackground: ViewModifier {
+    func body(content: Content) -> some View {
+        #if compiler(>=6.2)
+        if #available(iOS 26.0, *) {
+            content.glassEffect(.regular, in: Capsule())
+        } else {
+            content.background(.ultraThinMaterial, in: Capsule())
+        }
+        #else
+        content.background(.ultraThinMaterial, in: Capsule())
+        #endif
     }
 }
 
@@ -188,12 +211,16 @@ struct PremiumHomeView: View {
     }
     private func workoutCard(_ workout: Training, isSelected: Bool = false) -> some View {
         let active = store.hasRealActiveWorkout && store.session?.workoutID == workout.id
-        let dayOfWeek = workout.id == "w1" ? "вт" : (workout.id == "w2" ? "чт" : "сб")
+        let dayOfWeek = workout.id == "w1" ? "ВТ" : (workout.id == "w2" ? "ЧТ" : "СБ")
+        let ordinal = (Catalog.workouts.firstIndex(where: { $0.id == workout.id }) ?? 0) + 1
         return NavigationLink { PremiumWorkoutView(workout: workout) } label: {
             TeenCard {
                 HStack(spacing: 14) {
                     Text(dayOfWeek).font(.system(.title2, design: .rounded, weight: .bold)).foregroundStyle(active ? TeenTheme.lime : (isSelected ? TeenTheme.lime : .white)).frame(width: 42, height: 42).background((active ? TeenTheme.lime : (isSelected ? TeenTheme.lime : .white)).opacity(0.13), in: Circle())
-                    Text(workout.title).font(.headline)
+                    VStack(alignment: .leading, spacing: 3) {
+                        Text("Тренировка \(ordinal)").font(.headline)
+                        Text(workout.title).font(.caption).foregroundStyle(TeenTheme.muted)
+                    }
                 }
             }
         }.buttonStyle(TeenPressStyle())
