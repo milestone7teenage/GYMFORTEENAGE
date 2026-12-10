@@ -577,7 +577,8 @@ struct PremiumStatisticsView: View {
     @State private var selectedMetric: MetricType = .weight
     @State private var showExerciseSheet = false
     @State private var searchQuery = ""
-    @State private var selectedGroup: String?: String, CaseIterable { case weight = "Вес", tonnage = "Тоннаж", sets = "Подходы" }
+    enum MetricType: String, CaseIterable { case weight = "Вес", tonnage = "Тоннаж", sets = "Подходы" }
+    @State private var selectedGroup: String? = nil
     var body: some View {
         NavigationStack { ScrollView(showsIndicators: false) { VStack(spacing: 16) {
             header
