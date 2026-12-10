@@ -910,6 +910,7 @@ struct PremiumSettingsView: View {
     @AppStorage(HomeCardVisibility.heightKey) private var showHomeHeight = true
     @AppStorage(HomeCardVisibility.waterKey) private var showHomeWater = true
     @AppStorage(HomeCardVisibility.creatineKey) private var showHomeCreatine = true
+    private let aiKeyStore: AIKeyStore = AIKeychainStore()
     @State private var aiKeyInput = ""
     @State private var aiKeyAvailability: AIKeyAvailability = .unknown
     @State private var aiKeyStatus = "Проверка локального состояния не выполнена"
