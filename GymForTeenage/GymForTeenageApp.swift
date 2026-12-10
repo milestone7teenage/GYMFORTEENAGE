@@ -13,6 +13,10 @@ struct Measure: Codable, Identifiable { var id = UUID(); var kind: String; var v
 struct WaterDay: Codable, Identifiable { var id: String { day }; var day: String; var ml: Int }
 struct Backup: Codable {
     private static let customWorkoutsKey = "__focusCustomWorkouts"
+    private enum CodingKeys: String, CodingKey {
+        case formatIdentifier, version, records, measures, water, session
+        case instructions, reminders, creatineLog, creatineReminder, creatineHour
+    }
     var formatIdentifier: String? = "focus-backup"; var version = 1; var records: [Record]; var measures: [Measure]; var water: [WaterDay]; var session: Session?; var instructions: [String:String]; var reminders: Bool; var creatineLog: [String: Bool]? = [:]; var creatineReminder: Bool? = false; var creatineHour: Int? = 20; var customWorkouts: [CustomWorkout]? = []
 
     init(formatIdentifier: String? = "focus-backup", version: Int = 1, records: [Record], measures: [Measure], water: [WaterDay], session: Session?, instructions: [String:String], reminders: Bool, creatineLog: [String: Bool]? = [:], creatineReminder: Bool? = false, creatineHour: Int? = 20, customWorkouts: [CustomWorkout]? = []) {
