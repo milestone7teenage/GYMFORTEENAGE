@@ -1,12 +1,15 @@
 import SwiftUI
 
 enum TeenTheme {
+    /// Ключ @AppStorage / UserDefaults для режима ч/б темы.
+    static let monochromeKey = "teenThemeMonochrome"
+    static var isMonochrome: Bool { UserDefaults.standard.bool(forKey: monochromeKey) }
     static let ink = Color(red: 0.025, green: 0.027, blue: 0.035)
     static let surface = Color(red: 0.075, green: 0.078, blue: 0.094)
     static let raised = Color(red: 0.115, green: 0.118, blue: 0.138)
-    static let lime = Color(red: 0.58, green: 1.0, blue: 0.04)
-    static let ice = Color(red: 0.18, green: 0.82, blue: 1.0)
-    static let violet = Color(red: 0.60, green: 0.42, blue: 1.0)
+    static var lime: Color { isMonochrome ? Color(white: 0.94) : Color(red: 0.58, green: 1.0, blue: 0.04) }
+    static var ice: Color { isMonochrome ? Color(white: 0.72) : Color(red: 0.18, green: 0.82, blue: 1.0) }
+    static var violet: Color { isMonochrome ? Color(white: 0.6) : Color(red: 0.60, green: 0.42, blue: 1.0) }
     static let muted = Color.white.opacity(0.48)
     static let line = Color.white.opacity(0.10)
 }

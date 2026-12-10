@@ -11,11 +11,11 @@ struct AIInsightsSection: View {
     @State private var presentsConsent = false
 
     var body: some View {
-        TeenCard(accent: TeenTheme.violet) {
+        TeenCard(accent: TeenTheme.lime) {
             VStack(alignment: .leading, spacing: 13) {
                 HStack(spacing: 10) {
-                    Image(systemName: "sparkles").foregroundStyle(TeenTheme.violet).font(.title3)
-                    Text("Teenage Coach").font(.headline)
+                    Image(systemName: "sparkles").foregroundStyle(TeenTheme.lime).font(.title3)
+                    Text("teenage coach").font(.headline)
                     Spacer()
                     if showsAction {
                         Button {
@@ -39,7 +39,7 @@ struct AIInsightsSection: View {
                             .frame(width: 36, height: 36).background(TeenTheme.raised, in: Circle())
                     }
                     .buttonStyle(TeenPressStyle())
-                    .accessibilityLabel("Открыть чат Teenage Coach")
+                    .accessibilityLabel("Открыть чат teenage coach")
                 }
 
                 if let insights = coordinator.state.insights, coordinator.state.availability != .disabled {
@@ -100,7 +100,7 @@ struct AIInsightsSection: View {
         Group {
             switch coordinator.state.availability {
             case .disabled:
-                Text("Teenage Coach выключен. Его можно включить в настройках.")
+                Text("teenage coach выключен. Его можно включить в настройках.")
             case .missingKey:
                 Text("Сначала добавь API-ключ в настройках.")
             case .consentRequired:
@@ -108,7 +108,7 @@ struct AIInsightsSection: View {
             case .loading:
                 Text("Готовим сводку из локально рассчитанных показателей…")
             case .ready:
-                Text("Показатели рассчитаны приложением; текст — пояснение Teenage Coach.")
+                Text("Показатели рассчитаны приложением; текст — пояснение teenage coach.")
             case .noData:
                 Text("Заверши тренировку, чтобы появилась недельная сводка.")
             case .failed:

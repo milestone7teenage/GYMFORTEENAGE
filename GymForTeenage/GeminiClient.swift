@@ -317,7 +317,7 @@ actor GeminiClient: GeminiGenerating {
         let endpointSafe = endpoint.host ?? endpoint.absoluteString
         let safeMessage = message.map { $0.replacingOccurrences(of: "\r", with: " ").replacingOccurrences(of: "\n", with: " ") } ?? ""
         os_log("Gemini request failed: status=%{public}d endpoint=%{public}s detail=%{public}s",
-               log: OSLog(subsystem: "com.gymforteenage.ai", category: "GeminiClient"),
+                log: OSLog(subsystem: "com.focus.ai", category: "GeminiClient"),
                type: .error, status, endpointSafe, safeMessage)
     }
 

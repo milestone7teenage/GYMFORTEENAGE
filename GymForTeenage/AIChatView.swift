@@ -25,8 +25,8 @@ struct AIChatView: View {
                             }
                             if session.isSending {
                                 HStack {
-                                    ProgressView().tint(TeenTheme.violet)
-                                    Text("Teenage Coach отвечает…").font(.caption).foregroundStyle(TeenTheme.muted)
+                                    ProgressView().tint(TeenTheme.lime)
+                                    Text("teenage coach отвечает…").font(.caption).foregroundStyle(TeenTheme.muted)
                                     Spacer()
                                 }.padding(.horizontal, 16).id("loading")
                             }
@@ -67,7 +67,7 @@ struct AIChatView: View {
                         .padding(.horizontal, 13).padding(.vertical, 10)
                         .background(TeenTheme.raised, in: RoundedRectangle(cornerRadius: 18))
                         .disabled(session.isSending)
-                        .accessibilityLabel("Сообщение Teenage Coach")
+                        .accessibilityLabel("Сообщение teenage coach")
                     Button(action: send) {
                         Image(systemName: "arrow.up")
                             .font(.headline).foregroundStyle(TeenTheme.ink)
@@ -75,13 +75,13 @@ struct AIChatView: View {
                     }
                     .buttonStyle(TeenPressStyle())
                     .disabled(draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || session.isSending)
-                    .accessibilityLabel("Отправить сообщение Teenage Coach")
+                    .accessibilityLabel("Отправить сообщение teenage coach")
                 }
                 .padding(.horizontal, 16).padding(.top, 10).padding(.bottom, 12)
                 .background(TeenTheme.ink)
             }
             .background(TeenTheme.ink.ignoresSafeArea())
-            .navigationTitle("Teenage Coach")
+            .navigationTitle("teenage coach")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) {
@@ -117,13 +117,13 @@ struct AIChatView: View {
         }
         .frame(maxWidth: .infinity)
         .accessibilityElement(children: .combine)
-        .accessibilityLabel("Teenage Coach: \(message.text)")
+        .accessibilityLabel("teenage coach: \(message.text)")
     }
 
     private var statusMessage: String? {
         switch session.availability {
         case .idle: return nil
-        case .disabled: return "Включи Teenage Coach в настройках, чтобы начать чат."
+        case .disabled: return "Включи teenage coach в настройках, чтобы начать чат."
         case .missingKey: return "Добавь API-ключ в настройках."
         case .consentRequired: return "Перед отправкой сообщения и выбранных данных нужно отдельно подтвердить передачу данных."
         case .loading: return nil

@@ -78,7 +78,7 @@ struct AIConsentSheet: View {
                                     .font(.caption).foregroundStyle(TeenTheme.muted)
                             }
                         }
-                        .tint(TeenTheme.violet)
+                        .tint(TeenTheme.lime)
                         .disabled(requiredCategories.contains(category))
                     }
                     Text("Google обрабатывает запросы по условиям Gemini API. Условия хранения и обработки могут зависеть от действующих правил Google; приложение не обещает, что Google не сохраняет данные.")

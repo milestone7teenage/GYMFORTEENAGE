@@ -355,11 +355,11 @@ final class AIInsightsCoordinator {
             if previousInsights != nil { try? cache.clear() }
             state = isAIEnabled
                 ? .empty(.noData, message: "За последние семь дней нет завершённых тренировок для анализа.")
-                : .empty(.disabled, message: "Включи Teenage Coach в настройках, чтобы обновить Insights.")
+                : .empty(.disabled, message: "Включи teenage coach в настройках, чтобы обновить Insights.")
             return
         }
         guard isAIEnabled else {
-            state = AIInsightsViewState(availability: .disabled, insights: previousInsights, isStale: previousInsights != nil && !isCurrent, message: "Включи Teenage Coach в настройках, чтобы обновить Insights.")
+            state = AIInsightsViewState(availability: .disabled, insights: previousInsights, isStale: previousInsights != nil && !isCurrent, message: "Включи teenage coach в настройках, чтобы обновить Insights.")
             return
         }
         if isCurrent, let previousInsights {

@@ -28,7 +28,7 @@ final class AIKeychainStore: AIKeyStore {
     private let service: String
     private let account: String
 
-    init(service: String = Bundle.main.bundleIdentifier ?? "com.gymforteenage.app",
+    init(service: String = Bundle.main.bundleIdentifier ?? "com.focus.app",
          account: String = "gemini-api-key") {
         self.service = service
         self.account = account
