@@ -11,7 +11,22 @@ struct Session: Codable, Identifiable { var id = UUID(); var workoutID: String; 
 struct Record: Codable, Identifiable { var id = UUID(); var workoutID: String; var name: String; var date: Date; var exercises: [ExerciseLog] }
 struct Measure: Codable, Identifiable { var id = UUID(); var kind: String; var value: Double; var date = Date() }
 struct WaterDay: Codable, Identifiable { var id: String { day }; var day: String; var ml: Int }
-struct Backup: Codable { var formatIdentifier: String? = "focus-backup"; var version = 1; var records: [Record]; var measures: [Measure]; var water: [WaterDay]; var session: Session?; var instructions: [String:String]; var reminders: Bool; var creatineLog: [String: Bool]? = [:]; var creatineReminder: Bool? = false; var creatineHour: Int? = 20; var customWorkouts: [CustomWorkout]? = [] }
+struct Backup: Codable {
+    private static let customWorkoutsKey = "__focusCustomWorkouts"
+    var formatIdentifier: String? = "focus-backup"; var version = 1; var records: [Record]; var measures: [Measure]; var water: [WaterDay]; var session: Session?; var instructions: [String:String]; var reminders: Bool; var creatineLog: [String: Bool]? = [:]; var creatineReminder: Bool? = false; var creatineHour: Int? = 20; var customWorkouts: [CustomWorkout]? = []
+
+    init(formatIdentifier: String? = "focus-backup", version: Int = 1, records: [Record], measures: [Measure], water: [WaterDay], session: Session?, instructions: [String:String], reminders: Bool, creatineLog: [String: Bool]? = [:], creatineReminder: Bool? = false, creatineHour: Int? = 20, customWorkouts: [CustomWorkout]? = []) {
+        self.formatIdentifier = formatIdentifier; self.version = version; self.records = records; self.measures = measures; self.water = water; self.session = session; self.instructions = instructions; self.reminders = reminders; self.creatineLog = creatineLog; self.creatineReminder = creatineReminder; self.creatineHour = creatineHour; self.customWorkouts = customWorkouts
+    }
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        formatIdentifier = try c.decodeIfPresent(String.self, forKey: .formatIdentifier); version = try c.decode(Int.self, forKey: .version); records = try c.decode([Record].self, forKey: .records); measures = try c.decode([Measure].self, forKey: .measures); water = try c.decode([WaterDay].self, forKey: .water); session = try c.decodeIfPresent(Session.self, forKey: .session); instructions = try c.decode([String:String].self, forKey: .instructions); reminders = try c.decode(Bool.self, forKey: .reminders); creatineLog = try c.decodeIfPresent([String:Bool].self, forKey: .creatineLog); creatineReminder = try c.decodeIfPresent(Bool.self, forKey: .creatineReminder); creatineHour = try c.decodeIfPresent(Int.self, forKey: .creatineHour)
+        if let encoded = instructions[Self.customWorkoutsKey], let data = encoded.data(using: .utf8) { customWorkouts = try? JSONDecoder().decode([CustomWorkout].self, from: data) } else { customWorkouts = [] }
+    }
+    func encode(to encoder: Encoder) throws {
+        var c = encoder.container(keyedBy: CodingKeys.self); try c.encodeIfPresent(formatIdentifier, forKey: .formatIdentifier); try c.encode(version, forKey: .version); try c.encode(records, forKey: .records); try c.encode(measures, forKey: .measures); try c.encode(water, forKey: .water); try c.encodeIfPresent(session, forKey: .session); var exportedInstructions = instructions; if let customWorkouts, !customWorkouts.isEmpty { let data = try JSONEncoder().encode(customWorkouts); exportedInstructions[Self.customWorkoutsKey] = String(decoding: data, as: UTF8.self) }; try c.encode(exportedInstructions, forKey: .instructions); try c.encode(reminders, forKey: .reminders); try c.encodeIfPresent(creatineLog, forKey: .creatineLog); try c.encodeIfPresent(creatineReminder, forKey: .creatineReminder); try c.encodeIfPresent(creatineHour, forKey: .creatineHour)
+    }
+}
 
 struct CustomExercise: Codable, Identifiable, Equatable { var id: UUID = UUID(); var name: String; var muscleGroup: String; var technique: String = "" }
 struct CustomWorkout: Codable, Identifiable, Equatable { var id: UUID = UUID(); var name: String; var description: String = ""; var icon: String = "figure.strengthtraining.traditional"; var exercises: [CustomExercise] = [] }
