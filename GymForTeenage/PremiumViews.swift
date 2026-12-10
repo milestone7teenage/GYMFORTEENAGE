@@ -491,6 +491,7 @@ struct PremiumProgressView: View {
         let workoutDay = weekdays[Calendar.current.component(.weekday, from: record.date) - 1]
         return TeenCard { HStack(spacing: 14) {
             Image(systemName: "figure.strengthtraining.traditional").font(.title2).foregroundStyle(TeenTheme.lime).frame(width: 48, height: 48).background(TeenTheme.lime.opacity(0.12), in: Circle())
+            Spacer()
             Text(workoutDay).font(.headline)
             Spacer()
             Image(systemName: "chevron.right").font(.caption).foregroundStyle(TeenTheme.muted)
