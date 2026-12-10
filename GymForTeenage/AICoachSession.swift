@@ -90,7 +90,7 @@ final class AICoachSession {
 
         let selection = contextBuilder.build(for: question, store: store, activeScope: activeScope)
         if let clarification = selection.clarification {
-            activeScope = selection.scope
+            activeScope = selection.scope ?? activeScope
             messages.append(AIChatMessage(role: .user, text: question))
             messages.append(AIChatMessage(role: .assistant, text: clarification))
             trimHistory()

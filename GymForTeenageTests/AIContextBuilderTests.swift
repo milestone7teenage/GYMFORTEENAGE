@@ -188,6 +188,146 @@ final class AIContextBuilderTests: XCTestCase {
         XCTAssertTrue(try XCTUnwrap(selection.payloadJSON).contains("1200"))
     }
 
+    // MARK: - Неоднозначные и точные упражнения
+
+    func testAmbiguousPressQuestionListsCandidatesWithoutPersonalData() throws {
+        let (store, url) = makeStore()
+        defer { try? FileManager.default.removeItem(at: url) }
+        store.records = [record(date: Date(), exerciseID: "hack", weight: "120")]
+
+        let selection = AIContextBuilder().build(for: "жим", store: store)
+        let clarification = try XCTUnwrap(selection.clarification)
+
+        XCTAssertNil(selection.scope)
+        XCTAssertNil(selection.payloadJSON)
+        XCTAssertTrue(selection.categories.isEmpty)
+        XCTAssertTrue(clarification.contains("Жим плеч"))
+        XCTAssertTrue(clarification.contains("Жим в гакке"))
+    }
+
+    func testAmbiguousLiftWithQualifierDoesNotSelectSingleExerciseOrSendData() {
+        let (store, url) = makeStore()
+        defer { try? FileManager.default.removeItem(at: url) }
+        store.records = [record(date: Date(), exerciseID: "hammerpress", weight: "40")]
+
+        // «жим лёжа» не является алиасом каталога: конкретное упражнение выбирать нельзя.
+        let selection = AIContextBuilder().build(for: "как менялся жим лёжа", store: store)
+
+        XCTAssertNil(selection.scope?.exerciseID)
+        XCTAssertNil(selection.payloadJSON)
+        XCTAssertFalse(selection.isPersonal)
+    }
+
+    func testExactAliasJimNogamiSelectsHackSquatOnly() throws {
+        let (store, url) = makeStore()
+        defer { try? FileManager.default.removeItem(at: url) }
+        store.records = [
+            record(date: Date(), exerciseID: "hack", weight: "120"),
+            record(date: Date(), exerciseID: "shoulder", weight: "50")
+        ]
+
+        let selection = AIContextBuilder().build(for: "жим ногами", store: store)
+        let payload = try XCTUnwrap(selection.payloadJSON)
+
+        XCTAssertNil(selection.clarification)
+        XCTAssertEqual(selection.scope?.exerciseID, "hack")
+        XCTAssertEqual(selection.categories, [.exerciseHistory])
+        XCTAssertTrue(payload.contains("Жим в гакке"))
+        XCTAssertTrue(payload.contains("120"))
+        XCTAssertFalse(payload.contains("50"))
+    }
+
+    func testExactAliasGakkuSelectsHackWithoutClarification() throws {
+        let (store, url) = makeStore()
+        defer { try? FileManager.default.removeItem(at: url) }
+        store.records = [record(date: Date(), exerciseID: "hack", weight: "120")]
+
+        let selection = AIContextBuilder().build(for: "гакку", store: store)
+        let payload = try XCTUnwrap(selection.payloadJSON)
+
+        XCTAssertNil(selection.clarification)
+        XCTAssertEqual(selection.scope?.exerciseID, "hack")
+        XCTAssertTrue(payload.contains("Жим в гакке"))
+    }
+
+    // MARK: - Активная тренировка с незаполненными подходами
+
+    func testWhatAmIDoingTodayIncludesActiveSessionWithEmptySets() throws {
+        let (store, url) = makeStore()
+        defer { try? FileManager.default.removeItem(at: url) }
+
+        // Активная сессия без введённых весов и повторов (только пустые подходы по умолчанию).
+        _ = store.current(Catalog.workouts[0])
+
+        let selection = AIContextBuilder().build(for: "что сегодня делаю", store: store)
+        let payload = try XCTUnwrap(selection.payloadJSON)
+
+        XCTAssertNil(selection.clarification)
+        XCTAssertNil(selection.scope?.exerciseID)
+        XCTAssertEqual(selection.categories, [.exerciseHistory])
+        XCTAssertTrue(payload.contains("Активная тренировка (вт)"))
+        XCTAssertTrue(payload.contains("Бабочка"))
+        XCTAssertTrue(payload.contains("\"weight\":\"\""))
+    }
+
+    func testActiveSessionWithEmptySetsIsIncludedForExerciseQuestion() throws {
+        let (store, url) = makeStore()
+        defer { try? FileManager.default.removeItem(at: url) }
+        _ = store.current(Catalog.workouts[0])
+
+        let selection = AIContextBuilder().build(for: "бабочка", store: store)
+        let payload = try XCTUnwrap(selection.payloadJSON)
+
+        XCTAssertEqual(selection.scope?.exerciseID, "butterfly")
+        XCTAssertTrue(payload.contains("Активная тренировка (вт)"))
+        XCTAssertTrue(payload.contains("\"weight\":\"\""))
+    }
+
+    // MARK: - Follow-up и сохранение scope
+
+    func testFollowUpKeepsExerciseScopeFromPreviousQuestion() throws {
+        let (store, url) = makeStore()
+        defer { try? FileManager.default.removeItem(at: url) }
+        store.records = [
+            record(date: Date(), exerciseID: "butterfly", weight: "25"),
+            record(date: Date(), exerciseID: "tbar", weight: "60")
+        ]
+
+        let first = AIContextBuilder().build(for: "бабочка", store: store)
+        let scope = try XCTUnwrap(first.scope)
+        let followUp = AIContextBuilder().build(for: "почему?", store: store, activeScope: scope)
+        let payload = try XCTUnwrap(followUp.payloadJSON)
+
+        XCTAssertEqual(followUp.scope?.exerciseID, "butterfly")
+        XCTAssertTrue(payload.contains("Бабочка"))
+        XCTAssertFalse(payload.contains("Тяга Т-грифа"))
+    }
+
+    func testClarificationDoesNotDropActiveScopeForFollowUp() async {
+        let (store, url) = makeStore()
+        defer { try? FileManager.default.removeItem(at: url) }
+        store.records = [record(date: Date(), exerciseID: "butterfly", weight: "25")]
+        let session = AICoachSession()
+
+        // Без согласия запрос останавливается до сети и фиксирует scope бабочки.
+        let first = await session.send("бабочка", store: store, apiKey: "test-key", isAIEnabled: true, consentedCategories: [])
+        XCTAssertFalse(first)
+        XCTAssertEqual(session.activeScope?.exerciseID, "butterfly")
+
+        // Неоднозначный вопрос даёт clarification (без сети) и не должен сбрасывать scope.
+        let clarified = await session.send("жим", store: store, apiKey: "test-key", isAIEnabled: true, consentedCategories: [])
+        XCTAssertTrue(clarified)
+        XCTAssertEqual(session.messages.last?.role, .assistant)
+        XCTAssertEqual(session.activeScope?.exerciseID, "butterfly")
+
+        // Follow-up после clarification остаётся в scope бабочки, а не уходит в общий контекст.
+        let followUp = await session.send("почему?", store: store, apiKey: "test-key", isAIEnabled: true, consentedCategories: [])
+        XCTAssertFalse(followUp)
+        XCTAssertEqual(session.availability, .consentRequired)
+        XCTAssertEqual(session.pendingConsentCategories, [.exerciseHistory, .chatMessages])
+        XCTAssertEqual(session.activeScope?.exerciseID, "butterfly")
+    }
+
     private func record(date: Date, exerciseID: String, weight: String = "25") -> Record {
         var log = ExerciseLog(slotID: "slot", exerciseID: exerciseID, actualID: exerciseID, status: "completed")
         log.sets = [SetLog(weight: weight, reps: "8", skipped: false)]

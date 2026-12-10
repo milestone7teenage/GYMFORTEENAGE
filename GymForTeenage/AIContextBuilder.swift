@@ -124,9 +124,12 @@ struct AIContextBuilder {
 
         // 2. Water/hydration questions (contains water-related keywords by token boundaries)
         let questionTokens = normalizedQuestion.split(separator: " ")
-        let waterKeywords = ["вода", "воды", "воду", "водой", "воде", "пью", "пил", "пила", "пить", "выпил", "пит", "мл", "литр", "литра", "литров", "гидратация", "гидратации"]
+        let waterKeywords = ["вода", "воды", "воду", "водой", "воде", "пью", "пил", "пила", "пить", "выпил", "мл", "литр", "литра", "литров", "гидратация", "гидратации"]
+        // Короткие слова, которые допустимы только как точное совпадение токена («питание» не должно считаться водой)
+        let exactWaterKeywords: Set<String> = ["пит"]
         let hasWaterKeyword = questionTokens.contains { token in
             let tokenStr = String(token)
+            if exactWaterKeywords.contains(tokenStr) { return true }
             return waterKeywords.contains { kw in tokenStr == kw || tokenStr.hasPrefix(kw) || tokenStr.hasSuffix(kw) }
         }
         if hasWaterKeyword {
@@ -154,11 +157,12 @@ struct AIContextBuilder {
         // ТОЛЬКО ПОСЛЕ проверок на воду и измерения тела проверяем упражнения
         let matches = matchingExercises(in: normalizedQuestion)
         if matches.count > 1 {
+            let names = matches.prefix(6).map(\.title).joined(separator: ", ")
             return AIContextSelection(
                 scope: nil,
                 payloadJSON: nil,
                 categories: [],
-                clarification: "Уточни, пожалуйста, какое именно упражнение ты имеешь в виду."
+                clarification: "Уточни, пожалуйста, какое именно упражнение ты имеешь в виду: \(names)."
             )
         }
 
@@ -201,106 +205,120 @@ struct AIContextBuilder {
     private func buildExerciseHistory(for exercise: Exercise, store: Store, period: (start: Date, end: Date, label: String)) -> [AIExerciseContext.Entry] {
         var entries: [AIExerciseContext.Entry] = []
 
+        // Активная тренировка учитывается всегда (даже если за сегодня уже есть запись) и первой, т.к. самая свежая.
+        if let session = store.session,
+           let log = session.exercises.first(where: { logMatches($0, exerciseID: exercise.id) }),
+           log.status != "skipped" {
+            let sets = loggedSets(log, includeUnfilled: true)
+            if !sets.isEmpty {
+                entries.append(AIExerciseContext.Entry(
+                    date: dayString(session.started),
+                    workout: activeWorkoutTitle(workoutID: session.workoutID),
+                    exercise: exercise.title,
+                    status: log.status,
+                    sets: sets.map { .init(weight: $0.weight, repetitions: $0.reps, skipped: $0.skipped) }
+                ))
+            }
+        }
+
         let historyRecords = store.records
             .filter { $0.date >= period.start && $0.date < period.end }
             .sorted { $0.date > $1.date }
 
-        for record in historyRecords {
-            guard let log = record.exercises.first(where: { $0.exerciseID == exercise.id || $0.actualID == exercise.id }),
+        for record in historyRecords where entries.count < 8 {
+            guard let log = record.exercises.first(where: { logMatches($0, exerciseID: exercise.id) }),
                   log.status != "skipped" else { continue }
-            let workingSets = log.sets.filter { !$0.skipped && !$0.weight.isEmpty && !$0.reps.isEmpty }
-            guard !workingSets.isEmpty else { continue }
+            let sets = loggedSets(log, includeUnfilled: false)
+            guard !sets.isEmpty else { continue }
             entries.append(AIExerciseContext.Entry(
                 date: dayString(record.date),
-                workout: record.name,
+                workout: workoutTitle(name: record.name, workoutID: record.workoutID),
                 exercise: exercise.title,
                 status: log.status,
-                sets: workingSets.map { .init(weight: $0.weight, repetitions: $0.reps, skipped: $0.skipped) }
+                sets: sets.map { .init(weight: $0.weight, repetitions: $0.reps, skipped: $0.skipped) }
             ))
-            if entries.count >= 8 { break }
-        }
-
-        if let session = store.session {
-            guard let log = session.exercises.first(where: { $0.exerciseID == exercise.id || $0.actualID == exercise.id }),
-                  log.status != "skipped" else { return Array(entries.prefix(8)) }
-            let workingSets = log.sets.filter { !$0.skipped && !$0.weight.isEmpty && !$0.reps.isEmpty }
-            guard !workingSets.isEmpty else { return Array(entries.prefix(8)) }
-            let todayString = dayString(Date())
-            if !entries.contains(where: { $0.date == todayString && $0.workout == session.workoutID }) {
-                entries.insert(AIExerciseContext.Entry(
-                    date: todayString,
-                    workout: "Активная тренировка",
-                    exercise: exercise.title,
-                    status: log.status,
-                    sets: workingSets.map { .init(weight: $0.weight, repetitions: $0.reps, skipped: $0.skipped) }
-                ), at: 0)
-            }
         }
 
         return Array(entries.prefix(8))
     }
 
     private func buildGeneralWorkoutHistory(store: Store, period: (start: Date, end: Date, label: String)) -> [AIGeneralWorkoutContext.Entry] {
-        let recentRecords = store.records
-            .filter { $0.date >= period.start && $0.date < period.end }
-            .sorted { $0.date > $1.date }
-            .prefix(5)
-
         var entries: [AIGeneralWorkoutContext.Entry] = []
 
-        for record in recentRecords {
-            let exerciseEntries = record.exercises.compactMap { log -> AIGeneralWorkoutContext.Entry.ExerciseEntry? in
-                guard log.status != "skipped" else { return nil }
-                let workingSets = log.sets.filter { !$0.skipped && !$0.weight.isEmpty && !$0.reps.isEmpty }
-                guard !workingSets.isEmpty else { return nil }
-                if let exercise = Catalog.all.first(where: { $0.id == log.exerciseID || $0.id == log.actualID }) {
-                    return AIGeneralWorkoutContext.Entry.ExerciseEntry(
-                        name: exercise.title,
-                        sets: workingSets.map { .init(weight: $0.weight, repetitions: $0.reps, skipped: $0.skipped) }
-                    )
-                }
-                return nil
-            }
+        // Активная тренировка всегда добавляется первой, независимо от записей за сегодня.
+        if let session = store.session {
+            let exerciseEntries = generalExerciseEntries(session.exercises, includeUnfilled: true)
             if !exerciseEntries.isEmpty {
                 entries.append(AIGeneralWorkoutContext.Entry(
-                    date: dayString(record.date),
-                    workout: record.name,
+                    date: dayString(session.started),
+                    workout: activeWorkoutTitle(workoutID: session.workoutID),
                     exercises: exerciseEntries
                 ))
             }
         }
 
-        if let session = store.session {
-            let todayString = dayString(Date())
-            if !entries.contains(where: { $0.date == todayString }) {
-                let exerciseEntries = session.exercises.compactMap { log -> AIGeneralWorkoutContext.Entry.ExerciseEntry? in
-                    guard log.status != "skipped" else { return nil }
-                    let workingSets = log.sets.filter { !$0.skipped && !$0.weight.isEmpty && !$0.reps.isEmpty }
-                    guard !workingSets.isEmpty else { return nil }
-                    if let exercise = Catalog.all.first(where: { $0.id == log.exerciseID || $0.id == log.actualID }) {
-                        return AIGeneralWorkoutContext.Entry.ExerciseEntry(
-                            name: exercise.title,
-                            sets: workingSets.map { .init(weight: $0.weight, repetitions: $0.reps, skipped: $0.skipped) }
-                        )
-                    }
-                    return nil
-                }
-                if !exerciseEntries.isEmpty {
-                    entries.insert(AIGeneralWorkoutContext.Entry(
-                        date: todayString,
-                        workout: "Активная тренировка",
-                        exercises: exerciseEntries
-                    ), at: 0)
-                }
+        let recentRecords = store.records
+            .filter { $0.date >= period.start && $0.date < period.end }
+            .sorted { $0.date > $1.date }
+            .prefix(5)
+
+        for record in recentRecords {
+            let exerciseEntries = generalExerciseEntries(record.exercises, includeUnfilled: false)
+            if !exerciseEntries.isEmpty {
+                entries.append(AIGeneralWorkoutContext.Entry(
+                    date: dayString(record.date),
+                    workout: workoutTitle(name: record.name, workoutID: record.workoutID),
+                    exercises: exerciseEntries
+                ))
             }
         }
 
         return entries
     }
 
+    private func generalExerciseEntries(_ logs: [ExerciseLog], includeUnfilled: Bool) -> [AIGeneralWorkoutContext.Entry.ExerciseEntry] {
+        logs.compactMap { log -> AIGeneralWorkoutContext.Entry.ExerciseEntry? in
+            guard log.status != "skipped", let exercise = performedExercise(log) else { return nil }
+            let sets = loggedSets(log, includeUnfilled: includeUnfilled)
+            guard !sets.isEmpty else { return nil }
+            return AIGeneralWorkoutContext.Entry.ExerciseEntry(
+                name: exercise.title,
+                sets: sets.map { .init(weight: $0.weight, repetitions: $0.reps, skipped: $0.skipped) }
+            )
+        }
+    }
+
+    /// Подходы лога. Для активной тренировки незаполненные подходы сохраняются (вес/повторы ещё не введены).
+    private func loggedSets(_ log: ExerciseLog, includeUnfilled: Bool) -> [SetLog] {
+        log.sets.filter { set in
+            guard !set.skipped else { return false }
+            return includeUnfilled || (!set.weight.isEmpty && !set.reps.isEmpty)
+        }
+    }
+
+    private func logMatches(_ log: ExerciseLog, exerciseID: String) -> Bool {
+        log.exerciseID == exerciseID || log.actualID == exerciseID
+    }
+
+    /// Фактически выполненное упражнение (с учётом замены), иначе исходное из шаблона.
+    private func performedExercise(_ log: ExerciseLog) -> Exercise? {
+        Catalog.all.first { $0.id == log.actualID } ?? Catalog.all.first { $0.id == log.exerciseID }
+    }
+
+    private func workoutTitle(name: String, workoutID: String) -> String {
+        let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        if !trimmed.isEmpty { return trimmed }
+        return Catalog.workouts.first { $0.id == workoutID }?.title ?? "Тренировка"
+    }
+
+    private func activeWorkoutTitle(workoutID: String) -> String {
+        "Активная тренировка (\(workoutTitle(name: "", workoutID: workoutID)))"
+    }
+
     private func isGeneralWorkoutQuestion(_ question: String) -> Bool {
-        let workoutKeywords = ["трен", "упражнен", "подход", "рабочий вес", "программ", "план тренировок"]
+        let workoutKeywords = ["трен", "упражнен", "подход", "рабочий вес", "программ", "план", "сегодня", "сейчас", "текущ", "дальше", "день"]
         let excludeKeywords = ["вод", "пил", "выпил", "мл", "литр", "гидратац", "рост", "масса тела", "похудел", "набрал вес", "измерен"]
+
         let hasWorkoutKeyword = workoutKeywords.contains { question.contains($0) }
         let hasExcludeKeyword = excludeKeywords.contains { question.contains($0) }
         return hasWorkoutKeyword && !hasExcludeKeyword
@@ -325,61 +343,72 @@ struct AIContextBuilder {
         }
     }
 
+    /// Алиасы и разговорные названия упражнений по id из Catalog (в исходном написании, нормализуются при сравнении).
+    private static let exerciseAliases: [String: [String]] = [
+        "butterfly": ["бабочка", "бабочки", "бабочке", "бабочку", "баттерфляй", "пек дек", "пек-дек", "сведение рук"],
+        "tbar": ["тяга т грифа", "тяга т-грифа", "тягу т грифа", "т гриф", "т-гриф", "т-грифа"],
+        "shoulder": ["жим плеч", "жима плеч", "армейский жим", "жим над головой", "жим сидя"],
+        "curlleg": ["сгибание ног", "сгибания ног", "сгибаний ног", "лег курл", "leg curl"],
+        "extendleg": ["разгибание ног", "разгибания ног", "разгибаний ног", "лег экстеншн", "leg extension"],
+        "hammer": ["молотки", "молотков", "молоток", "молотками"],
+        "triceps": ["трицепс", "трицепса", "трицепс в блоке", "трицепса в блоке", "трицепс блок"],
+        "hammerpress": ["хаммер", "хаммера", "хаммере", "хаммеру", "жим груди", "жим груди в хаммере", "жим груди хаммер", "жим в хаммере", "хаммер жим", "hammer press"],
+        "pullup": ["подтягивания", "подтягивание", "подтягиваний", "подтягивания на турнике", "турник", "турнике", "подтяг"],
+        "raises": ["махи", "махи плечами", "махи в стороны", "махи гантелями", "махов"],
+        "hack": ["гакк", "гакка", "гакке", "гакку", "гак", "хак", "хака", "хакк", "хакке", "хаку", "жим в гакке", "жим ногами", "жим ногам", "hack squat"],
+        "cablebiceps": ["бицепс в блоке", "бицепса в блоке", "бицепс блок", "бицепс на блоке"],
+        "incline": ["жим под наклоном", "жима под наклоном", "наклонный жим", "жим на наклонной", "наклонный"],
+        "pulldown": ["тяга вертикального блока", "тяга верхнего блока", "верхний блок", "вертикальный блок", "тяга блока"],
+        "seatedbiceps": ["бицепс сидя", "бицепса сидя", "бицепс сидя на скамье"]
+    ]
+
+    /// Общие слова, которые не должны сами по себе выбирать упражнение (стеммируются при использовании).
+    private static let genericExerciseWords = [
+        "вес", "подход", "подходы", "упражнен", "упражнение", "тренировк", "тренировка", "программ", "план",
+        "сегодня", "сейчас", "текущий", "дальше", "день", "дней", "дня", "неделю", "месяц", "история", "прогресс",
+        "менялся", "менялась", "делать", "делаю", "сколько", "мой", "моя", "мои", "моей", "моем", "рабочий",
+        "блок", "блоке", "блока", "ноги", "ногах", "руки", "спина", "грудь", "плечи", "наклоном", "сидя", "лежа",
+        "вертикального", "стороны", "плечами", "гантелей", "гантелями", "над", "головой", "как", "какой", "какие",
+        "правильно", "разминаться", "разминка"
+    ]
+
+    private static func exercisePhrases(_ exercise: Exercise) -> [String] {
+        let aliases = exerciseAliases[exercise.id] ?? []
+        return ([exercise.title, exercise.id] + aliases)
+            .map { normalize($0) }
+            .filter { !$0.isEmpty }
+    }
+
     private func matchingExercises(in question: String) -> [Exercise] {
-        let normalizedTitle = { (exercise: Exercise) -> String in
-            Self.normalize(exercise.title)
-        }
-        let normalizedID = { (exercise: Exercise) -> String in
-            Self.normalize(exercise.id)
-        }
+        let normalizedQuestion = Self.normalize(question)
 
-        let questionLower = question.lowercased()
-
-        // Step 1: Exact matches (full title or ID)
-        let exactMatches = Catalog.all.filter { exercise in
-            let title = normalizedTitle(exercise)
-            let id = normalizedID(exercise)
-            let titleLower = title.lowercased()
-            return questionLower == titleLower
-                || questionLower.contains(" \(titleLower) ")
-                || questionLower.hasPrefix(titleLower + " ")
-                || questionLower.hasSuffix(" " + titleLower)
-                || questionLower.contains(id.lowercased())
+        // Step 1: целые фразы (название, id, алиасы) на границах слов.
+        // "жим" сам по себе не совпадает с "Жим в гакке": короткие подстроки не используются.
+        let padded = " \(normalizedQuestion) "
+        let phraseMatches = Catalog.all.filter { exercise in
+            Self.exercisePhrases(exercise).contains { padded.contains(" \($0) ") }
         }
-        if !exactMatches.isEmpty { return exactMatches }
+        if !phraseMatches.isEmpty { return phraseMatches }
 
-        // Step 2: Substring match - check if any query word (>=3 chars) is contained in exercise title
-        let queryWords = questionLower.split(separator: " ").map(String.init)
-        let ignoredWordsStep2: Set<String> = ["в", "на", "под", "за", "по", "моей", "моем", "моём", "мой", "моя", "мои", "упражнение", "как", "менялась", "менялся", "история", "прогресс", "рабочий", "вес", "подход", "неделю", "месяц", "дня", "дней", "делать", "делаю", "сколько", "вод", "выпил", "дн"]
-        let containsMatches = Catalog.all.filter { exercise in
-            let titleLower = exercise.title.lowercased()
-            return queryWords.contains { qWord in
-                qWord.count >= 3 && !ignoredWordsStep2.contains(qWord) && titleLower.contains(qWord)
-            }
+        // Step 2: отдельные слова, совпадающие со словом в названии (после стемминга).
+        // Слова короче 4 букв учитываются только если вопрос состоит из одного слова (например, «жим»).
+        let tokens = normalizedQuestion.split(separator: " ").map { stemRussian(String($0)) }
+        let isSingleWord = tokens.count == 1
+        let genericStems = Set(Self.genericExerciseWords.map { stemRussian($0) })
+        let usefulStems = tokens.filter { stem in
+            guard !genericStems.contains(stem) else { return false }
+            return stem.count >= 4 || (isSingleWord && stem.count >= 3)
         }
-        if !containsMatches.isEmpty { return containsMatches }
-
-        // Step 3: Stem-based matching (only words >=4 chars)
-        let ignoredWords: Set<String> = ["в", "на", "под", "за", "по", "моей", "моем", "моём", "мой", "моя", "мои", "упражнение", "как", "менялась", "менялся", "история", "прогресс", "рабочий", "вес", "подход", "за", "неделю", "месяц", "дня", "дней", "делать", "делаю", "сколько", "на", "как", "менялась", "менялся", "родился", "родилась", "родилось", "а", "и", "о", "у", "ы", "э", "ю", "я"]
-        let questionWords = question.split(separator: " ").map(String.init)
-        let usefulWords = questionWords
-            .map { stemRussian($0) }
-            .filter { !ignoredWords.contains($0) && $0.count >= 4 }
-        guard !usefulWords.isEmpty else { return [] }
+        guard !usefulStems.isEmpty else { return [] }
 
         return Catalog.all.filter { exercise in
-            let title = normalizedTitle(exercise)
-            let titleWords = title.split(separator: " ").map { stemRussian(String($0)) }
-            return usefulWords.contains { qStem in
-                titleWords.contains { tStem in
-                    guard qStem.count >= 4, tStem.count >= 4 else { return false }
-                    return tStem.hasPrefix(qStem) || qStem.hasPrefix(tStem) || tStem == qStem
-                }
-            }
+            let titleStems = Self.normalize(exercise.title).split(separator: " ").map { stemRussian(String($0)) }
+            return usefulStems.contains { titleStems.contains($0) }
         }
     }
 
     private func levenshteinDistance(_ a: String, _ b: String) -> Int {
+
         let aChars = Array(a)
         let bChars = Array(b)
         var dp = [[Int]](repeating: [Int](repeating: 0, count: bChars.count + 1), count: aChars.count + 1)
