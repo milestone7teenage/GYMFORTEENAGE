@@ -85,10 +85,22 @@ private struct TabBarGlassBackground: ViewModifier {
     }
 }
 
+/// Видимость карточек на «Главной». Только отображение: данные, статистика и расчёты не затрагиваются.
+enum HomeCardVisibility {
+    static let weightKey = "homeShowWeight"
+    static let heightKey = "homeShowHeight"
+    static let waterKey = "homeShowWater"
+    static let creatineKey = "homeShowCreatine"
+}
+
 struct PremiumHomeView: View {
     @Environment(Store.self) private var store
     @Environment(TaskStore.self) private var taskStore
     @Environment(TaskNotificationManager.self) private var notificationManager
+    @AppStorage(HomeCardVisibility.weightKey) private var showWeight = true
+    @AppStorage(HomeCardVisibility.heightKey) private var showHeight = true
+    @AppStorage(HomeCardVisibility.waterKey) private var showWater = true
+    @AppStorage(HomeCardVisibility.creatineKey) private var showCreatine = true
     @State private var showMeasure = false
     @State private var kind = "weight"
     @State private var value = ""
@@ -103,10 +115,15 @@ struct PremiumHomeView: View {
             ScrollView(showsIndicators: false) {
                 VStack(spacing: 18) {
                     header
-                    HStack(spacing: 12) { measureCard("Вес", unit: "кг", kind: "weight", icon: "scalemass.fill", tint: TeenTheme.lime); measureCard("Рост", unit: "см", kind: "height", icon: "ruler.fill", tint: TeenTheme.ice) }
+                    if showWeight || showHeight {
+                        HStack(spacing: 12) {
+                            if showWeight { measureCard("Вес", unit: "кг", kind: "weight", icon: "scalemass.fill", tint: TeenTheme.lime) }
+                            if showHeight { measureCard("Рост", unit: "см", kind: "height", icon: "ruler.fill", tint: TeenTheme.ice) }
+                        }
+                    }
                     workoutCarousel
-                    waterCard
-                    creatineCard
+                    if showWater { waterCard }
+                    if showCreatine { creatineCard }
                     tasksSection
                 }
                 .padding(.horizontal, 20).padding(.top, 14).padding(.bottom, 112)
@@ -118,7 +135,13 @@ struct PremiumHomeView: View {
                 }
             }
             .toolbar(.hidden, for: .navigationBar)
-            .sheet(isPresented: $showMeasure) { measureSheet }
+            .sheet(isPresented: $showMeasure) {
+                measureSheet
+                    .presentationDetents([.height(280)])
+                    .presentationDragIndicator(.visible)
+                    .presentationBackground(TeenTheme.surface)
+                    .presentationCornerRadius(28)
+            }
             .sheet(isPresented: $showOneTimeTasks) {
                 OneTimeTaskView()
                     .environment(taskStore)
@@ -306,7 +329,53 @@ struct PremiumHomeView: View {
     }
     
     private var measureSheet: some View {
-        NavigationStack { ZStack { TeenTheme.ink.ignoresSafeArea(); VStack(spacing: 24) { Text(kind == "weight" ? "Новый вес" : "Новый рост").font(.headline).foregroundStyle(.white); TextField(kind == "weight" ? "кг" : "см", text: $value).keyboardType(.decimalPad).font(.system(.title2, design: .rounded)).multilineTextAlignment(.center).padding(16).background(TeenTheme.surface, in: RoundedRectangle(cornerRadius: 12)); HStack { Button("Отмена") { showMeasure = false }.buttonStyle(.bordered).tint(.white); Spacer(); Button("Сохранить") { if let input = Double(value.replacingOccurrences(of: ",", with: ".")), input > 0 { store.measures.append(.init(kind: kind, value: input)); store.save() }; showMeasure = false }.buttonStyle(.borderedProminent).tint(TeenTheme.lime) } }.padding(24) }.toolbar { ToolbarItem(placement: .cancellationAction) { Button("Отмена") { showMeasure = false } } } }
+        let isWeight = kind == "weight"
+        let title = isWeight ? "Вес тела" : "Рост"
+        let unit = isWeight ? "кг" : "см"
+        let hint = isWeight ? "Введи текущий вес в килограммах" : "Введи текущий рост в сантиметрах"
+        let icon = isWeight ? "scalemass.fill" : "ruler.fill"
+        let tint = isWeight ? TeenTheme.lime : TeenTheme.ice
+        return VStack(alignment: .leading, spacing: 16) {
+            HStack(spacing: 10) {
+                Image(systemName: icon).foregroundStyle(tint).font(.title3)
+                Text(title).font(.headline).foregroundStyle(.white)
+                Spacer()
+            }
+            Text(hint).font(.caption).foregroundStyle(TeenTheme.muted)
+            HStack(spacing: 10) {
+                TextField("0", text: $value)
+                    .keyboardType(.decimalPad)
+                    .font(.system(.title2, design: .rounded, weight: .bold))
+                    .monospacedDigit()
+                    .foregroundStyle(.white)
+                Text(unit).font(.headline).foregroundStyle(TeenTheme.muted)
+            }
+            .padding(14)
+            .background(TeenTheme.raised, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+            HStack(spacing: 10) {
+                Button { showMeasure = false } label: {
+                    Text("Отмена").font(.subheadline.weight(.semibold)).foregroundStyle(.white)
+                        .frame(maxWidth: .infinity).padding(.vertical, 12)
+                        .background(TeenTheme.raised, in: Capsule())
+                }
+                .buttonStyle(TeenPressStyle())
+                Button {
+                    if let input = Double(value.replacingOccurrences(of: ",", with: ".")), input > 0 {
+                        store.measures.append(.init(kind: kind, value: input))
+                        store.save()
+                    }
+                    showMeasure = false
+                } label: {
+                    Text("Сохранить").font(.subheadline.weight(.bold)).foregroundStyle(TeenTheme.ink)
+                        .frame(maxWidth: .infinity).padding(.vertical, 12)
+                        .background(TeenTheme.lime, in: Capsule())
+                }
+                .buttonStyle(TeenPressStyle())
+            }
+        }
+        .padding(20)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(TeenTheme.surface)
     }
 }
 
@@ -516,13 +585,14 @@ struct PremiumProgressView: View {
         _ = record.exercises.filter { $0.status == "skipped" }
         let weekdays = ["воскресенье", "понедельник", "вторник", "среда", "четверг", "пятница", "суббота"]
         let workoutDay = weekdays[Calendar.current.component(.weekday, from: record.date) - 1]
-        return TeenCard { HStack(spacing: 14) {
-            Image(systemName: "figure.strengthtraining.traditional").font(.title2).foregroundStyle(TeenTheme.lime).frame(width: 48, height: 48).background(TeenTheme.lime.opacity(0.12), in: Circle())
-            Spacer()
-            Text(workoutDay).font(.headline)
-            Spacer()
-            Image(systemName: "chevron.right").font(.caption).foregroundStyle(TeenTheme.muted)
-        } }
+        return TeenCard { ZStack {
+            Text(workoutDay).font(.headline).frame(maxWidth: .infinity, alignment: .center).multilineTextAlignment(.center)
+            HStack(spacing: 14) {
+                Image(systemName: "figure.strengthtraining.traditional").font(.title2).foregroundStyle(TeenTheme.lime).frame(width: 48, height: 48).background(TeenTheme.lime.opacity(0.12), in: Circle())
+                Spacer()
+                Image(systemName: "chevron.right").font(.caption).foregroundStyle(TeenTheme.muted)
+            }
+        }.frame(maxWidth: .infinity, minHeight: 48) }
     }
 }
 
@@ -653,6 +723,8 @@ struct PremiumStatisticsView: View {
                 exercisesListSection
             }
             .scrollContentBackground(.hidden)
+            .background(TeenTheme.ink)
+            .listRowSeparator(.hidden)
             .safeAreaInset(edge: .top) { groupFilter }
             .navigationTitle("Упражнение")
             .searchable(text: $searchQuery, prompt: "Найти упражнение")
@@ -697,28 +769,36 @@ struct PremiumStatisticsView: View {
             }
             .padding(.horizontal, 16).padding(.vertical, 10)
         }
-        .background(.bar)
+        .background(TeenTheme.ink)
     }
     private func filterChip(_ title: String, active: Bool, action: @escaping () -> Void) -> some View {
         Button(action: action) {
-            Text(title).font(.caption.weight(.semibold))
+            Text(title).font(.system(.footnote, design: .rounded, weight: .semibold))
                 .foregroundStyle(active ? TeenTheme.ink : .primary)
-                .padding(.horizontal, 12).padding(.vertical, 7)
+                .padding(.horizontal, 14).padding(.vertical, 8)
                 .background(active ? TeenTheme.lime : TeenTheme.raised, in: Capsule())
-        }.buttonStyle(.plain)
+                .overlay(Capsule().stroke(active ? Color.clear : TeenTheme.line, lineWidth: 1))
+        }.buttonStyle(TeenPressStyle())
     }
     private func exerciseRow(_ ex: Exercise) -> some View {
         Button { selectedExercise = ex; showExerciseSheet = false } label: {
             HStack(spacing: 12) {
                 Image(uiImage: exerciseUIImage(ex.image)).resizable().scaledToFill().frame(width: 40, height: 40).clipShape(Circle())
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(ex.title).foregroundStyle(.primary)
-                    Text(ex.muscleGroup.capitalized).font(.caption).foregroundStyle(.secondary)
+                    Text(ex.title).font(.subheadline.weight(.semibold)).foregroundStyle(.primary)
+                    Text(ex.muscleGroup.capitalized).font(.caption).foregroundStyle(TeenTheme.muted)
                 }
                 Spacer()
-                if selectedExercise?.id == ex.id { Image(systemName: "checkmark").foregroundStyle(TeenTheme.lime) }
+                if selectedExercise?.id == ex.id { Image(systemName: "checkmark").font(.caption.weight(.bold)).foregroundStyle(TeenTheme.lime) }
             }
+            .padding(12)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(TeenTheme.surface, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous).stroke(TeenTheme.line, lineWidth: 1))
         }
+        .buttonStyle(TeenPressStyle())
+        .listRowBackground(Color.clear)
+        .listRowInsets(EdgeInsets(top: 4, leading: 16, bottom: 4, trailing: 16))
     }
     private var exercisesListSection: some View {
         Group {
@@ -826,7 +906,10 @@ struct PremiumSettingsView: View {
     @Environment(AIConsentStore.self) private var aiConsentStore
     @AppStorage("aiCoachEnabled") private var aiCoachEnabled = false
     @AppStorage(TeenTheme.monochromeKey) private var isMonochrome = false
-    @State private var aiKeyStore: any AIKeyStore = AIKeychainStore()
+    @AppStorage(HomeCardVisibility.weightKey) private var showHomeWeight = true
+    @AppStorage(HomeCardVisibility.heightKey) private var showHomeHeight = true
+    @AppStorage(HomeCardVisibility.waterKey) private var showHomeWater = true
+    @AppStorage(HomeCardVisibility.creatineKey) private var showHomeCreatine = true
     @State private var aiKeyInput = ""
     @State private var aiKeyAvailability: AIKeyAvailability = .unknown
     @State private var aiKeyStatus = "Проверка локального состояния не выполнена"
@@ -839,6 +922,7 @@ struct PremiumSettingsView: View {
     @State private var presentsAIConsent = false
     @State private var isAISettingsExpanded = false
     @State private var isThemeExpanded = false
+    @State private var isHomeExpanded = false
     @State private var isDataExpanded = false
     @State private var isRemindersExpanded = false
     @State private var isInfoExpanded = false
@@ -865,6 +949,18 @@ struct PremiumSettingsView: View {
                 TeenCard { VStack(alignment: .leading, spacing: 12) {
                     Picker("Тема", selection: $isMonochrome) { Text("цветная").tag(false); Text("ч/б").tag(true) }
                         .pickerStyle(.segmented)
+                } }
+            }
+            collapsibleTitle("главная", isExpanded: $isHomeExpanded)
+            if isHomeExpanded {
+                TeenCard { VStack(spacing: 2) {
+                    homeToggleRow("Вес", icon: "scalemass.fill", tint: TeenTheme.lime, isOn: $showHomeWeight)
+                    divider
+                    homeToggleRow("Рост", icon: "ruler.fill", tint: TeenTheme.ice, isOn: $showHomeHeight)
+                    divider
+                    homeToggleRow("Вода", icon: "drop.fill", tint: TeenTheme.ice, isOn: $showHomeWater)
+                    divider
+                    homeToggleRow("Креатин", icon: "pills.fill", tint: TeenTheme.lime, isOn: $showHomeCreatine)
                 } }
             }
             collapsibleTitle("данные", isExpanded: $isDataExpanded)
@@ -1025,6 +1121,15 @@ struct PremiumSettingsView: View {
         (error as? AIKeychainError)?.userMessage ?? "Не удалось проверить защищённое хранилище."
     }
     private var divider: some View { Rectangle().fill(TeenTheme.line).frame(height: 1).padding(.leading, 52) }
+    private func homeToggleRow(_ title: String, icon: String, tint: Color, isOn: Binding<Bool>) -> some View {
+        HStack(spacing: 13) {
+            Image(systemName: icon).foregroundStyle(tint).font(.title3).frame(width: 38, height: 38).background(tint.opacity(0.12), in: Circle())
+            Text(title).font(.subheadline.weight(.semibold))
+            Spacer()
+            Toggle(title, isOn: isOn).labelsHidden().tint(tint)
+        }
+        .padding(.vertical, 5)
+    }
     private func importClipboard() {
         guard let text = UIPasteboard.general.string, let data = text.data(using: .utf8) else {
             message = "В буфере обмена нет JSON-текста резервной копии"
