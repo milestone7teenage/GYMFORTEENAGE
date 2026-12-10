@@ -810,6 +810,10 @@ struct PremiumSettingsView: View {
     @State private var message: String?
     @State private var presentsAIConsent = false
     @State private var isAISettingsExpanded = false
+    @State private var isThemeExpanded = false
+    @State private var isDataExpanded = false
+    @State private var isRemindersExpanded = false
+    @State private var isInfoExpanded = false
     @State private var customModel = ""
     private var providerBinding: Binding<AIProvider> {
         Binding(get: { AIConfiguration.currentProvider },
@@ -828,28 +832,35 @@ struct PremiumSettingsView: View {
                 }
             }.buttonStyle(TeenPressStyle())
             if isAISettingsExpanded { aiSettingsCard }
-            TeenSectionTitle("тема")
-            TeenCard { VStack(alignment: .leading, spacing: 12) {
-                Picker("Тема", selection: $isMonochrome) { Text("цветная").tag(false); Text("ч/б").tag(true) }
-                    .pickerStyle(.segmented)
-                Text(isMonochrome ? "Строгий монохром: иконки, графики, таббар и акценты без цвета." : "Цветные акценты.").font(.caption).foregroundStyle(TeenTheme.muted)
-            } }
-            TeenSectionTitle("данные")
-            TeenCard { VStack(spacing: 2) { settingButton("Экспорт JSON", detail: "", icon: "square.and.arrow.up", tint: TeenTheme.ice) { shareURL = store.export(); if shareURL == nil { message = "Не удалось создать копию" } }; divider; settingButton("Импорт копии", detail: "Выбрать JSON-файл", icon: "square.and.arrow.down", tint: TeenTheme.lime) { importing = true }; divider; settingButton("Вставить копию из буфера", detail: "Импортировать скопированный JSON", icon: "doc.on.clipboard", tint: TeenTheme.ice) { importClipboard() }; divider; settingButton("Очистить все данные", detail: "История, вода и незавершённая тренировка", icon: "trash", tint: .red) { confirmClear = true } } }
-            TeenSectionTitle("напоминания")
-            TeenCard { HStack(spacing: 13) { Image(systemName: "drop.badge.clock").foregroundStyle(TeenTheme.ice).font(.title3).frame(width: 38, height: 38).background(TeenTheme.ice.opacity(0.12), in: Circle()); VStack(alignment: .leading, spacing: 4) { Text("Вода").font(.headline); Text("Каждые 2 часа · 09:00–23:00").font(.caption).foregroundStyle(TeenTheme.muted) }; Spacer(); Toggle("Вода", isOn: Binding(get: { store.reminders }, set: { store.reminders = $0; store.save(); Task { await store.schedule() } })).labelsHidden().tint(TeenTheme.ice) } }
-            TeenCard { HStack(spacing: 13) { Image(systemName: "pills.fill").foregroundStyle(TeenTheme.lime).font(.title3).frame(width: 38, height: 38).background(TeenTheme.lime.opacity(0.12), in: Circle()); VStack(alignment: .leading, spacing: 4) { Text("Креатин").font(.headline); Text("Напоминание в \(store.creatineHour):00").font(.caption).foregroundStyle(TeenTheme.muted) }; Spacer(); Toggle("Напоминание", isOn: Binding(get: { store.creatineReminder }, set: { store.creatineReminder = $0; store.save(); Task { await store.scheduleCreatine() } })).labelsHidden().tint(TeenTheme.lime) } }
-            if store.creatineReminder {
-                Picker("Время", selection: Binding(get: { store.creatineHour }, set: { store.creatineHour = $0; store.save(); Task { await store.scheduleCreatine() } })) {
-                    ForEach(6...22, id: \.self) { h in Text("\(h):00").tag(h) }
-                }
-                .pickerStyle(.wheel)
-                .frame(maxHeight: 120)
-                .background(TeenTheme.raised, in: RoundedRectangle(cornerRadius: 14))
-                .padding(.top, 8)
+            collapsibleTitle("тема", isExpanded: $isThemeExpanded)
+            if isThemeExpanded {
+                TeenCard { VStack(alignment: .leading, spacing: 12) {
+                    Picker("Тема", selection: $isMonochrome) { Text("цветная").tag(false); Text("ч/б").tag(true) }
+                        .pickerStyle(.segmented)
+                } }
             }
-            TeenSectionTitle("информация")
-            TeenCard { VStack(spacing: 8) { Text("focus").font(.headline).multilineTextAlignment(.center); Text("Приложение локальное. teenage coach безопасен и использует ваш личный API-ключ").font(.caption).foregroundStyle(TeenTheme.muted).multilineTextAlignment(.center); Link(destination: URL(string: "https://t.me/sellyou4ss")!) { Label("Telegram разработчика", systemImage: "paperplane.fill").font(.subheadline.weight(.semibold)).foregroundStyle(TeenTheme.ice).multilineTextAlignment(.center) } } }
+            collapsibleTitle("данные", isExpanded: $isDataExpanded)
+            if isDataExpanded {
+                TeenCard { VStack(spacing: 2) { settingButton("Экспорт JSON", detail: "", icon: "square.and.arrow.up", tint: TeenTheme.ice) { shareURL = store.export(); if shareURL == nil { message = "Не удалось создать копию" } }; divider; settingButton("Вставить копию из буфера", detail: "", icon: "doc.on.clipboard", tint: TeenTheme.ice) { importClipboard() }; divider; settingButton("Очистить все данные", detail: "", icon: "trash", tint: .red) { confirmClear = true } } }
+            }
+            collapsibleTitle("напоминания", isExpanded: $isRemindersExpanded)
+            if isRemindersExpanded {
+                TeenCard { HStack(spacing: 13) { Image(systemName: "drop.badge.clock").foregroundStyle(TeenTheme.ice).font(.title3).frame(width: 38, height: 38).background(TeenTheme.ice.opacity(0.12), in: Circle()); VStack(alignment: .leading, spacing: 4) { Text("Вода").font(.headline); Text("Каждые 2 часа · 09:00–23:00").font(.caption).foregroundStyle(TeenTheme.muted) }; Spacer(); Toggle("Вода", isOn: Binding(get: { store.reminders }, set: { store.reminders = $0; store.save(); Task { await store.schedule() } })).labelsHidden().tint(TeenTheme.ice) } }
+                TeenCard { HStack(spacing: 13) { Image(systemName: "pills.fill").foregroundStyle(TeenTheme.lime).font(.title3).frame(width: 38, height: 38).background(TeenTheme.lime.opacity(0.12), in: Circle()); VStack(alignment: .leading, spacing: 4) { Text("Креатин").font(.headline); Text("Напоминание в \(store.creatineHour):00").font(.caption).foregroundStyle(TeenTheme.muted) }; Spacer(); Toggle("Напоминание", isOn: Binding(get: { store.creatineReminder }, set: { store.creatineReminder = $0; store.save(); Task { await store.scheduleCreatine() } })).labelsHidden().tint(TeenTheme.lime) } }
+                if store.creatineReminder {
+                    Picker("Время", selection: Binding(get: { store.creatineHour }, set: { store.creatineHour = $0; store.save(); Task { await store.scheduleCreatine() } })) {
+                        ForEach(6...22, id: \.self) { h in Text("\(h):00").tag(h) }
+                    }
+                    .pickerStyle(.wheel)
+                    .frame(maxHeight: 120)
+                    .background(TeenTheme.raised, in: RoundedRectangle(cornerRadius: 14))
+                    .padding(.top, 8)
+                }
+            }
+            collapsibleTitle("информация", isExpanded: $isInfoExpanded)
+            if isInfoExpanded {
+                TeenCard { VStack(spacing: 8) { Text("focus").font(.headline).multilineTextAlignment(.center); Text("Приложение локальное. teenage coach безопасен и использует ваш личный API-ключ").font(.caption).foregroundStyle(TeenTheme.muted).multilineTextAlignment(.center); Link(destination: URL(string: "https://t.me/sellyou4ss")!) { Label("Telegram разработчика", systemImage: "paperplane.fill").font(.subheadline.weight(.semibold)).foregroundStyle(TeenTheme.ice).multilineTextAlignment(.center) } } }
+            }
         }.frame(maxWidth: .infinity).padding(.horizontal, 20).padding(.top, 14).padding(.bottom, 112) }.toolbar(.hidden, for: .navigationBar)
             .task { refreshAIKeyStatus() }
             .fileImporter(isPresented: $importing, allowedContentTypes: [.json]) { result in
@@ -863,6 +874,17 @@ struct PremiumSettingsView: View {
                     .environment(aiConsentStore)
             }
         }
+    }
+    private func collapsibleTitle(_ title: String, isExpanded: Binding<Bool>) -> some View {
+        Button {
+            withAnimation { isExpanded.wrappedValue.toggle() }
+        } label: {
+            HStack {
+                TeenSectionTitle(title)
+                Spacer()
+                Image(systemName: isExpanded.wrappedValue ? "chevron.up" : "chevron.down").font(.caption).foregroundStyle(TeenTheme.muted)
+            }
+        }.buttonStyle(TeenPressStyle())
     }
     private var aiSettingsCard: some View {
         TeenCard {

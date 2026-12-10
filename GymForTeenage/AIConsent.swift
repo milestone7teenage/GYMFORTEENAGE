@@ -64,27 +64,11 @@ struct AIConsentSheet: View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 16) {
-                    Text("Передача данных в Google Gemini")
-                        .font(.title2.bold())
-                    Text("AI Coach отправит в Google Gemini только данные выбранных ниже категорий. Если выбраны сообщения чата, ваши сообщения также передаются для подготовки ответа. Выбор действует только после нажатия «Разрешить выбранные данные». Это не включает AI-помощника.")
-                        .font(.subheadline).foregroundStyle(TeenTheme.muted)
-                    Text("Выберите категории, которые разрешаете отправлять:")
-                        .font(.subheadline.weight(.semibold))
                     ForEach(AIDataCategory.allCases, id: \.self) { category in
-                        Toggle(isOn: binding(for: category)) {
-                            VStack(alignment: .leading, spacing: 3) {
-                                Text(category.consentTitle)
-                                Text(category.consentDescription)
-                                    .font(.caption).foregroundStyle(TeenTheme.muted)
-                            }
-                        }
-                        .tint(TeenTheme.lime)
-                        .disabled(requiredCategories.contains(category))
+                        Toggle(category.consentTitle, isOn: binding(for: category))
+                            .tint(TeenTheme.lime)
+                            .disabled(requiredCategories.contains(category))
                     }
-                    Text("Google обрабатывает запросы по условиям Gemini API. Условия хранения и обработки могут зависеть от действующих правил Google; приложение не обещает, что Google не сохраняет данные.")
-                        .font(.caption).foregroundStyle(TeenTheme.muted)
-                    Text("Без согласия выбранные категории и текст чата не отправляются. Отказ можно изменить позже в настройках AI.")
-                        .font(.caption).foregroundStyle(TeenTheme.muted)
                 }
                 .padding(20)
             }
