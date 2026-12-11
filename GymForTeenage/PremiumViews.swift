@@ -1249,9 +1249,11 @@ struct WorkoutEditorView: View {
                                     HStack(spacing: 12) {
                                         Text(String(format: "%02d", index + 1)).font(.caption.monospacedDigit().weight(.semibold)).foregroundStyle(TeenTheme.muted).frame(width: 28)
                                         VStack(alignment: .leading, spacing: 4) {
-                                            Text(exercise.name).font(.subheadline.weight(.semibold)).foregroundStyle(.white)
-                                            Text("\(exercise.sets) подхода · \(exercise.muscleGroup)").font(.caption).foregroundStyle(TeenTheme.muted)
+                                            Text(exercise.name).font(.subheadline.weight(.semibold)).foregroundStyle(.white).fixedSize(horizontal: false, vertical: true).multilineTextAlignment(.leading)
+                                            Text("\(exercise.sets) подхода · \(exercise.muscleGroup)").font(.caption).foregroundStyle(TeenTheme.muted).fixedSize(horizontal: false, vertical: true)
                                         }
+                                        .frame(maxWidth: .infinity, alignment: .leading)
+                                        .layoutPriority(1)
                                         Spacer()
                                         Image(systemName: "chevron.right").font(.caption).foregroundStyle(TeenTheme.muted)
                                     }.padding(.vertical, 13)
