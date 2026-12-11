@@ -1199,10 +1199,13 @@ struct WorkoutLibraryView: View {
     var body: some View {
         ScrollView { VStack(spacing: 14) {
             ForEach(store.editableWorkouts) { workout in
+                let displayName = workout.sourceID.flatMap { sourceID in
+                    Catalog.workouts.first(where: { $0.id == sourceID })?.title
+                } ?? workout.name
                 Button { editing = workout } label: {
                     HStack(spacing: 14) {
                 Image(systemName: "calendar").font(.title2).foregroundStyle(TeenTheme.lime).frame(width: 48, height: 48).background(TeenTheme.lime.opacity(0.12), in: RoundedRectangle(cornerRadius: 14))
-                        VStack(alignment: .leading, spacing: 5) { Text(workout.name).font(.headline); Text("\(workout.exercises.count) упражнений").font(.caption).foregroundStyle(TeenTheme.muted).lineLimit(2) }
+                        VStack(alignment: .leading, spacing: 5) { Text(displayName).font(.headline); Text("\(workout.exercises.count) упражнений").font(.caption).foregroundStyle(TeenTheme.muted).lineLimit(2) }
                         Spacer(); Image(systemName: "chevron.right").foregroundStyle(TeenTheme.muted)
                     }.padding(16).background(TeenTheme.raised, in: RoundedRectangle(cornerRadius: 20)).overlay(RoundedRectangle(cornerRadius: 20).stroke(TeenTheme.line))
                 }.buttonStyle(TeenPressStyle())
