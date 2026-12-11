@@ -12,7 +12,7 @@
   <link rel="icon" href="favicon.svg" type="image/svg+xml">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
@@ -25,20 +25,28 @@
     <nav class="desktop-nav" aria-label="Главное меню">
       <a href="#features">Возможности</a><a href="#how">Как это работает</a><a href="#privacy">Приватность</a>
     </nav>
-    <a class="nav-cta" href="https://github.com/milestone7teenage/GYMFORTEENAGE">Открыть GitHub <span>↗</span></a>
+    <button class="install-trigger" type="button" data-open-install><span class="install-trigger-icon" aria-hidden="true">↓</span>Как установить</button>
+    <a class="nav-cta" href="https://github.com/milestone7teenage/GYMFORTEENAGE/releases/tag/1.7">Скачать <span class="download-arrow" aria-hidden="true">↓</span></a>
   </header>
+
+  <dialog class="install-dialog" id="install-dialog" aria-labelledby="install-title">
+    <div class="install-dialog-head">
+      <div><div class="eyebrow"><span class="pulse"></span> УСТАНОВКА НА IPHONE</div><h2 id="install-title">Как установить</h2></div>
+      <button class="install-close" type="button" aria-label="Закрыть инструкцию" data-close-install>×</button>
+    </div>
+    <p class="install-intro">Скачай <code>focus.ipa</code> из релиза. Для установки на iPhone нужна подписанная сборка и сертификат разработчика.</p>
+    <ol class="install-steps">
+      <li><span>01</span><div><b>Скачай IPA</b><small>Релиз → Assets → <code>focus.ipa</code>.</small><a href="https://github.com/milestone7teenage/GYMFORTEENAGE/releases/tag/1.7">Открыть релиз <span>↗</span></a></div></li>
+      <li><span>02</span><div><b>Подготовь сертификат</b><small>Для IPA нужен действующий сертификат разработчика.</small></div></li>
+      <li><span>03</span><div><b>Установи сборку</b><small>Используй совместимый инструмент подписи и установи IPA на iPhone.</small></div></li>
+    </ol>
+    <div class="install-note"><b>Нет сертификата?</b><p>Его можно приобрести у создателя приложения.</p><a class="telegram-link" href="https://t.me/sellyou4ss" target="_blank" rel="noopener noreferrer">Приобрести сертификат <span>↗</span></a></div>
+  </dialog>
 
   <main id="top">
     <section class="hero wrap">
       <div class="hero-copy">
-        <div class="eyebrow"><span class="pulse"></span> ТВОЙ ТРЕНИРОВОЧНЫЙ РИТМ</div>
-        <h1>Становись<br>сильнее. <span>В своём<br class="mobile-break"> темпе.</span></h1>
-        <p class="hero-lead">Приложение, которое помогает не забыть, что ты сделал сегодня, и увидеть, как далеко уже продвинулся.</p>
-        <div class="hero-actions">
-          <a class="button button-lime" href="#how">Посмотреть, как работает <span>↓</span></a>
-          <a class="button button-quiet" href="https://github.com/milestone7teenage/GYMFORTEENAGE">Исходный код <span>↗</span></a>
-        </div>
-        <div class="hero-meta"><span class="apple-mark">●</span> Для iPhone <i></i> iOS 17+ <i></i> Без рекламы</div>
+        <h1 class="hero-title" aria-label="Становись сильнее. В своём темпе."><span class="hero-line hero-strength">Становись<br>сильнее.</span> <span class="hero-line hero-tempo">В своём<br>темпе.</span></h1>
       </div>
       <div class="hero-art" aria-label="Иллюстрация экрана приложения">
         <div class="orbit orbit-one"></div><div class="orbit orbit-two"></div>
@@ -65,12 +73,11 @@
         <div class="float-chip chip-bottom"><span class="chip-icon blue-icon">✦</span><span><b>Твои данные — твои</b><small>хранятся на устройстве</small></span></div>
         <div class="spark spark-a">✳</div><div class="spark spark-b">✦</div>
       </div>
-      <a class="scroll-hint" href="#features"><span></span> ЛИСТАЙ ВНИЗ</a>
     </section>
 
-    <section class="ticker" aria-label="Основные возможности"><div class="ticker-track"><span>ТРЕНИРОВКИ</span><b>✳</b><span>ПРОГРЕСС</span><b>✳</b><span>ПРИВЫЧКИ</span><b>✳</b><span>ТВОЙ ТЕМП</span><b>✳</b><span>ТРЕНИРОВКИ</span><b>✳</b><span>ПРОГРЕСС</span><b>✳</b><span>ПРИВЫЧКИ</span><b>✳</b><span>ТВОЙ ТЕМП</span><b>✳</b></div></section>
+    <section class="ticker" aria-label="Основные возможности"><div class="ticker-track"><div class="ticker-group"><span>ТРЕНИРОВКИ</span><b>✳</b><span>ПРОГРЕСС</span><b>✳</b><span>ПРИВЫЧКИ</span><b>✳</b><span>ТВОЙ ТЕМП</span><b>✳</b></div><div class="ticker-group" aria-hidden="true"><span>ТРЕНИРОВКИ</span><b>✳</b><span>ПРОГРЕСС</span><b>✳</b><span>ПРИВЫЧКИ</span><b>✳</b><span>ТВОЙ ТЕМП</span><b>✳</b></div></div></section>
 
-    <section class="section wrap" id="features">
+    <section class="section wrap reveal" id="features">
       <div class="section-heading"><div><div class="eyebrow">НЕ СЛОЖНЕЕ, ЧЕМ НУЖНО</div><h2>Всё важное.<br><span>Ничего лишнего.</span></h2></div><p>Начни с тренировки. Запиши подходы. Открой статистику через неделю — и увидишь собственный путь.</p></div>
       <div class="feature-grid">
         <article class="feature-card feature-workout"><div class="card-index">01 / ДЕЛАЙ</div><div class="feature-icon icon-lime">↗</div><h3>Тренируйся<br>по своему плану</h3><p>Готовые планы — хорошая отправная точка. Меняй упражнения, порядок и технику или собери свою тренировку.</p><div class="exercise-stack"><span>01 <b>Бабочка</b><i>3 подхода</i></span><span>02 <b>Тяга Т-грифа</b><i>3 подхода</i></span><span>03 <b>Жим плеч</b><i>3 подхода</i></span></div></article>
@@ -80,13 +87,51 @@
       </div>
     </section>
 
-    <section class="privacy-section" id="privacy"><div class="wrap privacy-layout"><div class="privacy-art"><div class="privacy-ring ring-one"></div><div class="privacy-ring ring-two"></div><div class="privacy-lock"><svg viewBox="0 0 80 80" aria-hidden="true"><rect x="17" y="34" width="46" height="34" rx="9"/><path d="M27 34V24a13 13 0 0 1 26 0v10"/><circle cx="40" cy="49" r="4"/><path d="M40 53v7"/></svg></div><span class="privacy-orbit-dot"></span><span class="privacy-orbit-dot dot-two"></span></div><div class="privacy-copy"><div class="eyebrow">ПРИВАТНОСТЬ — ЧАСТЬ ДИЗАЙНА</div><h2>Твоя история.<br><span>Твои решения.</span></h2><p>Тренировочные данные хранятся на устройстве. AI-функции работают через внешнего провайдера и включаются отдельно.</p><ul class="privacy-list"><li><span>✓</span><div><b>Локально по умолчанию</b><small>Тренировки, измерения и привычки остаются на твоём устройстве.</small></div></li><li><span>✓</span><div><b>AI только с согласием</b><small>Перед запросом можно выбрать, какие категории контекста разрешить.</small></div></li><li><span>✓</span><div><b>Ключ — в Keychain</b><small>Ключ AI-провайдера хранится в защищённом хранилище iOS.</small></div></li><li><span>✓</span><div><b>Копия под твоим контролем</b><small>Экспортируй данные, когда сам решишь.</small></div></li></ul><a class="text-link" href="https://github.com/milestone7teenage/GYMFORTEENAGE/blob/main/SECURITY.md">Подробнее о безопасности <span>↗</span></a></div></div></section>
+    <section class="privacy-section" id="privacy"><div class="wrap privacy-layout"><div class="privacy-art"><div class="privacy-ring ring-one"></div><div class="privacy-ring ring-two"></div><div class="privacy-lock"><svg viewBox="0 0 80 80" aria-hidden="true"><rect x="17" y="34" width="46" height="34" rx="9"/><path d="M27 34V24a13 13 0 0 1 26 0v10"/><circle cx="40" cy="49" r="4"/><path d="M40 53v7"/></svg></div><span class="privacy-orbit-dot"></span><span class="privacy-orbit-dot dot-two"></span></div><div class="privacy-copy"><div class="eyebrow">ПРИВАТНОСТЬ — ЧАСТЬ ДИЗАЙНА</div><h2>Твоя история.<br><span>Твои решения.</span></h2><p>Тренировочные данные хранятся на устройстве. AI-функции работают через внешнего провайдера и включаются отдельно.</p><ul class="privacy-list"><li><span>✓</span><div><b>Локально по умолчанию</b><small>Тренировки, измерения и привычки остаются на твоём устройстве.</small></div></li><li><span>✓</span><div><b>AI только с согласием</b><small>Перед запросом можно выбрать, какие категории контекста разрешить.</small></div></li><li><span>✓</span><div><b>Ключ — в Keychain</b><small>Ключ AI-провайдера хранится в защищённом хранилище iOS.</small></div></li><li><span>✓</span><div><b>Копия под твоим контролем</b><small>Экспортируй данные, когда сам решишь.</small></div></li></ul></div></div></section>
 
     <section class="section wrap" id="how"><div class="eyebrow">ПОНЯТНО С ПЕРВОГО ЗАПУСКА</div><div class="section-heading how-heading"><h2>Три шага.<br><span>И ты в деле.</span></h2><p>Приложение помогает вести записи. Тебе не нужно разбираться в сложных таблицах или настраивать аккаунт.</p></div><div class="steps"><article><div class="step-number">01</div><div class="step-icon">▦</div><h3>Выбери план</h3><p>Используй готовый вариант или настрой упражнения под себя.</p></article><div class="step-arrow">⟶</div><article><div class="step-number">02</div><div class="step-icon">＋</div><h3>Запиши подходы</h3><p>После упражнения сохрани вес, повторы и заметки о занятии.</p></article><div class="step-arrow">⟶</div><article><div class="step-number">03</div><div class="step-icon">⌁</div><h3>Посмотри прогресс</h3><p>Возвращайся к истории и сравнивай её со своими прошлыми занятиями.</p></article></div></section>
 
-    <section class="closing wrap"><div class="closing-glow"></div><div class="closing-content"><div class="eyebrow"><span class="pulse"></span> GYM FOR TEENAGE · iOS</div><h2>Твой темп.<br><span>Твой прогресс.</span></h2><p>Открой проект, посмотри код и следи за развитием приложения.</p><a class="button button-lime" href="https://github.com/milestone7teenage/GYMFORTEENAGE">Перейти на GitHub <span>↗</span></a><div class="closing-badges"><span>iOS 17+</span><i></i><span>SwiftUI</span><i></i><span>MIT License</span></div></div><div class="closing-mark" aria-hidden="true">G<span>.</span></div></section>
   </main>
 
-  <footer class="footer wrap"><a class="brand footer-brand" href="#top"><span class="brand-mark"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M9 5v22M23 5v22M5 10h8M19 10h8M5 22h8M19 22h8M9 16h14"/></svg></span><span>gym<span class="brand-light">for</span>teenage</span></a><span>Сделано с заботой о твоём тренировочном ритме.</span><div><a href="https://github.com/milestone7teenage/GYMFORTEENAGE">GitHub ↗</a><a href="https://github.com/milestone7teenage/GYMFORTEENAGE/blob/main/LICENSE">MIT License</a></div></footer>
+  <footer class="footer wrap"><a class="brand footer-brand" href="#top"><span class="brand-mark"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M9 5v22M23 5v22M5 10h8M19 10h8M5 22h8M19 22h8M9 16h14"/></svg></span><span>gym<span class="brand-light">for</span>teenage</span></a><span>Сделано с заботой о твоём тренировочном ритме.</span><div><a href="https://github.com/milestone7teenage/GYMFORTEENAGE/releases/tag/1.7">Скачать приложение ↗</a><a href="https://github.com/milestone7teenage/GYMFORTEENAGE">Исходный код</a><a href="https://github.com/milestone7teenage/GYMFORTEENAGE/blob/main/LICENSE">MIT License</a></div></footer>
+  <script>
+    const installDialog = document.querySelector("#install-dialog");
+    document.querySelectorAll("[data-open-install]").forEach((button) => button.addEventListener("click", () => installDialog.showModal()));
+    document.querySelector("[data-close-install]").addEventListener("click", () => installDialog.close());
+    installDialog.addEventListener("click", (event) => {
+      if (event.target === installDialog) installDialog.close();
+    });
+
+    const navigationEntry = performance.getEntriesByType("navigation")[0];
+    if (navigationEntry?.type === "reload") {
+      history.scrollRestoration = "manual";
+      if (location.hash) history.replaceState(null, "", location.pathname + location.search);
+      const returnToTop = () => {
+        document.documentElement.scrollTop = 0;
+        document.body.scrollTop = 0;
+      };
+      window.addEventListener("pageshow", returnToTop, { once: true });
+      requestAnimationFrame(returnToTop);
+    }
+
+    const revealSections = [...document.querySelectorAll("main > section:not(.hero)")];
+    const revealChildren = [...document.querySelectorAll(".feature-card, .steps article")];
+    revealSections.forEach((item) => item.classList.add("reveal"));
+    revealChildren.forEach((item) => item.classList.add("reveal-child"));
+    const revealItems = [...revealSections, ...revealChildren];
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      revealItems.forEach((item) => item.classList.add("is-visible"));
+    } else {
+      const revealObserver = new IntersectionObserver((entries, observer) => {
+        entries.forEach((entry) => {
+          if (entry.isIntersecting) {
+            entry.target.classList.add("is-visible");
+            observer.unobserve(entry.target);
+          }
+        });
+      }, { threshold: 0.14, rootMargin: "0px 0px -8%" });
+      revealItems.forEach((item) => revealObserver.observe(item));
+    }
+  </script>
 </body>
 </html>
