@@ -3,6 +3,123 @@ import XCTest
 
 @MainActor final class StoreIntegrationTests:XCTestCase {
  private func tempURL()->URL { FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString+".json") }
+ func testTuesdayThursdaySaturdayPlansStayIsolatedAcrossBackupRestore() throws {
+  let url=tempURL();defer{try? FileManager.default.removeItem(at:url)}
+  let store=Store(fileURL:url)
+  let original=Dictionary(uniqueKeysWithValues:store.trainingWorkouts.map{($0.id,$0.exercises.map(\.id))})
+  XCTAssertEqual(Set(store.trainingWorkouts.map(\.id)),Set(["w1","w2","w3"]))
+  XCTAssertEqual(Set(store.trainingWorkouts.map(\.id)).count,3)
+  XCTAssertNotEqual(original["w1"],original["w2"])
+  XCTAssertNotEqual(original["w2"],original["w3"])
+
+  var tuesday=store.editableWorkouts[0]
+  tuesday.exercises[0]=CustomExercise(sourceID:"hammer",name:"Молотки вторника",muscleGroup:"руки",technique:"Техника вторника",imageData:Data([0,1,2,3]))
+  var thursday=store.editableWorkouts[1]
+  thursday.exercises.insert(CustomExercise(sourceID:"incline",name:"Жим под наклоном",muscleGroup:"грудь"),at:0)
+  var saturday=store.editableWorkouts[2]
+  saturday.exercises.swapAt(0,1)
+  let customWorkout=CustomWorkout(name:"Моя тренировка",exercises:[CustomExercise(name:"Новое упражнение",muscleGroup:"спина")])
+  store.saveWorkout(tuesday);store.saveWorkout(thursday);store.saveWorkout(saturday);store.saveWorkout(customWorkout)
+
+  XCTAssertEqual(Set(store.workoutOverrides.keys),Set(["w1","w2","w3"]))
+  XCTAssertEqual(store.trainingWorkout(id:"w1")?.exercises.first?.id,"hammer")
+  XCTAssertEqual(store.trainingWorkout(id:"w2")?.exercises.first?.id,"incline")
+  XCTAssertEqual(store.trainingWorkout(id:"w3")?.exercises.first?.id,original["w3"]?[1])
+  XCTAssertEqual(store.trainingWorkout(id:"custom-workout-\(customWorkout.id.uuidString)")?.title,"Моя тренировка")
+  XCTAssertEqual(store.trainingWorkout(id:"w1")?.exercises.first?.title,"Молотки вторника")
+  XCTAssertEqual(store.trainingWorkout(id:"w1")?.exercises.first?.technique,"Техника вторника")
+  XCTAssertEqual(store.exercise("hammer",workoutID:"w1").title,"Молотки вторника")
+  XCTAssertEqual(store.exercise("hammer",workoutID:"w2").title,"Молотки")
+
+  let backupURL=try XCTUnwrap(store.export());defer{try? FileManager.default.removeItem(at:backupURL)}
+  let restoredURL=tempURL();defer{try? FileManager.default.removeItem(at:restoredURL)}
+  let restored=Store(fileURL:restoredURL)
+  try restored.restore(Data(contentsOf:backupURL))
+  XCTAssertEqual(restored.trainingWorkout(id:"w1")?.exercises.first?.id,"hammer")
+  XCTAssertEqual(restored.exercise("hammer",workoutID:"w1").title,"Молотки вторника")
+  XCTAssertEqual(restored.exercise("hammer",workoutID:"w1").technique,"Техника вторника")
+  XCTAssertEqual(restored.exercise("hammer",workoutID:"w2").title,"Молотки")
+  XCTAssertEqual(restored.trainingWorkout(id:"w2")?.exercises.first?.id,"incline")
+  XCTAssertEqual(restored.trainingWorkout(id:"w3")?.exercises.first?.id,original["w3"]?[1])
+  XCTAssertEqual(restored.trainingWorkout(id:"custom-workout-\(customWorkout.id.uuidString)")?.exercises.first?.title,"Новое упражнение")
+  XCTAssertEqual(restored.editableWorkouts.first?.exercises.first?.imageData,Data([0,1,2,3]))
+ }
+
+ func testActiveSessionsRemainAttachedToTheirWorkoutAndRestoreIndependently() throws {
+  let url=tempURL();defer{try? FileManager.default.removeItem(at:url)}
+  let store=Store(fileURL:url)
+  let tuesday=try XCTUnwrap(store.trainingWorkout(id:"w1"))
+  let thursday=try XCTUnwrap(store.trainingWorkout(id:"w2"))
+  _=store.current(tuesday)
+  store.mutate{$0.exercises[0].sets[0].weight="31";$0.exercises[0].sets[0].reps="8"}
+  let tuesdayTriceps=try XCTUnwrap(store.session?.exercises.first(where:{$0.exerciseID=="triceps"}))
+  store.setExerciseInstruction("Заметка вторника",for:tuesdayTriceps,workoutID:"w1")
+  _=store.current(thursday)
+  store.mutate{$0.exercises[0].sets[0].weight="47";$0.exercises[0].sets[0].reps="6"}
+  let thursdayTriceps=try XCTUnwrap(store.session?.exercises.first(where:{$0.exerciseID=="triceps"}))
+  XCTAssertNil(store.exerciseInstruction(for:thursdayTriceps,workoutID:"w2"))
+  store.setExerciseInstruction("Заметка четверга",for:thursdayTriceps,workoutID:"w2")
+  _=store.current(tuesday)
+  XCTAssertEqual(store.session?.workoutID,"w1")
+  XCTAssertEqual(store.session?.exercises[0].sets[0].weight,"31")
+  XCTAssertEqual(store.session?.exercises[0].slotID,tuesday.exercises[0].slotID)
+  _=store.current(thursday)
+  XCTAssertEqual(store.session?.workoutID,"w2")
+  XCTAssertEqual(store.session?.exercises[0].sets[0].weight,"47")
+  XCTAssertEqual(store.session?.exercises[0].slotID,thursday.exercises[0].slotID)
+
+  let reopened=Store(fileURL:url)
+  XCTAssertEqual(Set(reopened.activeSessions.keys),Set(["w1","w2"]))
+  _=reopened.current(try XCTUnwrap(reopened.trainingWorkout(id:"w1")))
+  XCTAssertEqual(reopened.session?.exercises[0].sets[0].weight,"31")
+  let restoredTuesdayTriceps=try XCTUnwrap(reopened.session?.exercises.first(where:{$0.exerciseID=="triceps"}))
+  XCTAssertEqual(reopened.exerciseInstruction(for:restoredTuesdayTriceps,workoutID:"w1"),"Заметка вторника")
+  _=reopened.current(try XCTUnwrap(reopened.trainingWorkout(id:"w2")))
+  XCTAssertEqual(reopened.session?.exercises[0].sets[0].weight,"47")
+  let restoredThursdayTriceps=try XCTUnwrap(reopened.session?.exercises.first(where:{$0.exerciseID=="triceps"}))
+  XCTAssertEqual(reopened.exerciseInstruction(for:restoredThursdayTriceps,workoutID:"w2"),"Заметка четверга")
+
+  let backupURL=try XCTUnwrap(store.export());defer{try? FileManager.default.removeItem(at:backupURL)}
+  let importedURL=tempURL();defer{try? FileManager.default.removeItem(at:importedURL)}
+  let imported=Store(fileURL:importedURL)
+  try imported.restore(Data(contentsOf:backupURL))
+  XCTAssertEqual(Set(imported.activeSessions.keys),Set(["w1","w2"]))
+  _=imported.current(try XCTUnwrap(imported.trainingWorkout(id:"w1")))
+  XCTAssertEqual(imported.session?.exercises[0].sets[0].weight,"31")
+  _=imported.current(try XCTUnwrap(imported.trainingWorkout(id:"w2")))
+  XCTAssertEqual(imported.session?.exercises[0].sets[0].weight,"47")
+ }
+
+ func testReorderedWorkoutKeepsExerciseProgressWithItsStableSlot() throws {
+  let url=tempURL();defer{try? FileManager.default.removeItem(at:url)}
+  let store=Store(fileURL:url)
+  let workout=try XCTUnwrap(store.trainingWorkout(id:"w1"))
+  _=store.current(workout)
+  store.mutate{$0.exercises[1].sets[0].weight="52";$0.exercises[1].sets[0].reps="7"}
+  var edited=try XCTUnwrap(store.editableWorkouts.first)
+  edited.exercises.swapAt(0,1)
+  store.saveWorkout(edited)
+  let updated=try XCTUnwrap(store.trainingWorkout(id:"w1"))
+  let session=store.current(workout)
+  XCTAssertEqual(updated.exercises[0].id,"tbar")
+  XCTAssertEqual(session.exercises[0].exerciseID,"tbar")
+  XCTAssertEqual(session.exercises[0].sets[0].weight,"52")
+  XCTAssertEqual(session.current,1)
+ }
+ func testEmptyEditedWorkoutCanPersistAndRestoreSafely() throws {
+  let url=tempURL();defer{try? FileManager.default.removeItem(at:url)}
+  let store=Store(fileURL:url)
+  _=store.current(try XCTUnwrap(store.trainingWorkout(id:"w3")))
+  var plan=try XCTUnwrap(store.editableWorkouts.first(where:{$0.sourceID=="w3"}))
+  plan.exercises=[]
+  store.saveWorkout(plan)
+  let emptySession=store.current(try XCTUnwrap(store.trainingWorkout(id:"w3")))
+  XCTAssertTrue(emptySession.exercises.isEmpty)
+  XCTAssertEqual(emptySession.current,0)
+  let reopened=Store(fileURL:url)
+  XCTAssertNil(reopened.error)
+  XCTAssertTrue(reopened.trainingWorkout(id:"w3")?.exercises.isEmpty == true)
+ }
  func testActiveWorkoutPersistsAndRestoresAllFields() throws {
   let url=tempURL();defer{try? FileManager.default.removeItem(at:url)}
   let first=Store(fileURL:url);let workout=Catalog.workouts[0];first.current(workout)

@@ -160,30 +160,34 @@ struct PremiumHomeView: View {
         }
     }
     private var workoutCarousel: some View {
+        let workouts = store.trainingWorkouts
+        let selectedIndex = min(selectedWorkoutIndex, max(workouts.count - 1, 0))
         VStack(spacing: 10) {
             HStack {
                 Button { withAnimation(.spring(response: 0.3, dampingFraction: 0.7)) {
-                    if selectedWorkoutIndex > 0 { selectedWorkoutIndex -= 1 }
+                    if selectedIndex > 0 { selectedWorkoutIndex = selectedIndex - 1 }
                 } } label: {
                     Image(systemName: "arrow.left")
                         .font(.title3)
-                        .foregroundStyle(selectedWorkoutIndex == 0 ? TeenTheme.muted : TeenTheme.lime)
+                        .foregroundStyle(selectedIndex == 0 ? TeenTheme.muted : TeenTheme.lime)
                         .frame(width: 30, height: 30)
                         .background(.ultraThinMaterial, in: Circle())
                 }
                 .buttonStyle(PlainButtonStyle())
                 .accessibilityLabel("Предыдущая тренировка")
                 Spacer()
-                workoutCard(store.trainingWorkouts[selectedWorkoutIndex], isSelected: true)
-                    .offset(x: dragOffset)
-                    .gesture(workoutSwipeGesture)
+                if !workouts.isEmpty {
+                    workoutCard(workouts[selectedIndex], isSelected: true)
+                        .offset(x: dragOffset)
+                        .gesture(workoutSwipeGesture)
+                }
                 Spacer()
                 Button { withAnimation(.spring(response: 0.3, dampingFraction: 0.7)) {
-                    if selectedWorkoutIndex < store.trainingWorkouts.count - 1 { selectedWorkoutIndex += 1 }
+                    if selectedIndex < workouts.count - 1 { selectedWorkoutIndex = selectedIndex + 1 }
                 } } label: {
                     Image(systemName: "arrow.right")
                         .font(.title3)
-                        .foregroundStyle(selectedWorkoutIndex == store.trainingWorkouts.count - 1 ? TeenTheme.muted : TeenTheme.lime)
+                        .foregroundStyle(selectedIndex == workouts.count - 1 ? TeenTheme.muted : TeenTheme.lime)
                         .frame(width: 30, height: 30)
                         .background(.ultraThinMaterial, in: Circle())
                 }
@@ -191,14 +195,17 @@ struct PremiumHomeView: View {
                 .accessibilityLabel("Следующая тренировка")
             }
             HStack(spacing: 6) {
-                ForEach(store.trainingWorkouts.indices, id: \.self) { i in
-                    Capsule().fill(i == selectedWorkoutIndex ? TeenTheme.lime : TeenTheme.line).frame(width: i == selectedWorkoutIndex ? 22 : 8, height: 6)
+                ForEach(workouts.indices, id: \.self) { i in
+                    Capsule().fill(i == selectedIndex ? TeenTheme.lime : TeenTheme.line).frame(width: i == selectedIndex ? 22 : 8, height: 6)
                         .animation(.spring(response: 0.3, dampingFraction: 0.7), value: selectedWorkoutIndex)
                 }
             }
         }
+        .onChange(of: workouts.count) { _, count in selectedWorkoutIndex = min(selectedWorkoutIndex, max(count - 1, 0)) }
     }
     private var workoutSwipeGesture: some Gesture {
+        let workoutCount = store.trainingWorkouts.count
+        let selectedIndex = min(selectedWorkoutIndex, max(workoutCount - 1, 0))
         DragGesture(minimumDistance: 20)
             .updating($dragOffset) { value, state, _ in
                 if abs(value.translation.width) > abs(value.translation.height) && abs(value.translation.width) > 10 {
@@ -208,10 +215,10 @@ struct PremiumHomeView: View {
             .onEnded { value in
                 let t = value.translation.width
                 guard abs(t) > abs(value.translation.height) else { return }
-                if t < 0 && selectedWorkoutIndex < store.trainingWorkouts.count - 1 {
-                    withAnimation(.spring(response: 0.3, dampingFraction: 0.7)) { selectedWorkoutIndex += 1 }
-                } else if t > 0 && selectedWorkoutIndex > 0 {
-                    withAnimation(.spring(response: 0.3, dampingFraction: 0.7)) { selectedWorkoutIndex -= 1 }
+                if t < 0 && selectedIndex < workoutCount - 1 {
+                    withAnimation(.spring(response: 0.3, dampingFraction: 0.7)) { selectedWorkoutIndex = selectedIndex + 1 }
+                } else if t > 0 && selectedIndex > 0 {
+                    withAnimation(.spring(response: 0.3, dampingFraction: 0.7)) { selectedWorkoutIndex = selectedIndex - 1 }
                 }
             }
     }
@@ -238,7 +245,7 @@ struct PremiumHomeView: View {
         }.buttonStyle(TeenPressStyle())
     }
     private func workoutCard(_ workout: Training, isSelected: Bool = false) -> some View {
-        let active = store.hasRealActiveWorkout && store.session?.workoutID == workout.id
+        let active = store.hasRealActiveWorkout(for: workout.id)
         let dayOfWeek = ["w1": "Вторник", "w2": "Четверг", "w3": "Суббота"][workout.id] ?? workout.title
         let ordinal = (store.trainingWorkouts.firstIndex(where: { $0.id == workout.id }) ?? 0) + 1
         return NavigationLink { PremiumWorkoutView(workout: workout) } label: {
@@ -400,7 +407,7 @@ struct PremiumWorkoutView: View {
     var body: some View {
         let session = store.current(workout)
         ScrollView { VStack(spacing: 14) {
-            TeenCard { HStack { VStack(alignment: .leading, spacing: 5) { Text(workout.title).font(.title2.bold()); Text("\(session.exercises.filter { $0.status == "completed" }.count) из \(session.exercises.count) упражнений").foregroundStyle(TeenTheme.muted).font(.caption) }; Spacer(); ZStack { Circle().stroke(TeenTheme.raised, lineWidth: 6); Circle().trim(from: 0, to: Double(session.exercises.filter { $0.status == "completed" || $0.status == "skipped" }.count) / Double(session.exercises.count)).stroke(TeenTheme.ice, style: StrokeStyle(lineWidth: 6, lineCap: .round)).rotationEffect(.degrees(-90)); Text("\(session.current + 1)").font(.headline) }.frame(width: 50, height: 50) } }
+            TeenCard { HStack { VStack(alignment: .leading, spacing: 5) { Text(workout.title).font(.title2.bold()); Text("\(session.exercises.filter { $0.status == "completed" }.count) из \(session.exercises.count) упражнений").foregroundStyle(TeenTheme.muted).font(.caption) }; Spacer(); ZStack { Circle().stroke(TeenTheme.raised, lineWidth: 6); Circle().trim(from: 0, to: session.exercises.isEmpty ? 0 : Double(session.exercises.filter { $0.status == "completed" || $0.status == "skipped" }.count) / Double(session.exercises.count)).stroke(TeenTheme.ice, style: StrokeStyle(lineWidth: 6, lineCap: .round)).rotationEffect(.degrees(-90)); Text("\(session.exercises.isEmpty ? 0 : session.current + 1)").font(.headline) }.frame(width: 50, height: 50) } }
             if session.exercises.contains(where: { $0.status == "skipped" }) {
                 Button { showRecovery = true } label: {
                     HStack {
@@ -412,12 +419,14 @@ struct PremiumWorkoutView: View {
                 }.buttonStyle(TeenPressStyle())
             }
             ForEach(Array(session.exercises.enumerated()), id: \.element.id) { index, entry in NavigationLink { PremiumExerciseView(workout: workout, index: index) } label: { exerciseRow(entry, index: index) }.buttonStyle(TeenPressStyle()) }
-            Button { store.finish() } label: { Text("Завершить тренировку").font(.headline).frame(maxWidth: .infinity).padding(.vertical, 15).foregroundStyle(TeenTheme.ink).background(TeenTheme.lime, in: Capsule()) }.buttonStyle(TeenPressStyle())
+            if !session.exercises.isEmpty {
+                Button { store.finish() } label: { Text("Завершить тренировку").font(.headline).frame(maxWidth: .infinity).padding(.vertical, 15).foregroundStyle(TeenTheme.ink).background(TeenTheme.lime, in: Capsule()) }.buttonStyle(TeenPressStyle())
+            }
         }.padding(20).padding(.bottom, 120) }.background(TeenTheme.ink).navigationBarTitleDisplayMode(.inline).toolbar { ToolbarItem(placement: .principal) { Text(workout.title.uppercased()).font(.caption.weight(.bold)) } }
         .confirmationDialog("Восстановить пропущенное упражнение?", isPresented: $showRecovery, titleVisibility: .visible) {
             ForEach(Array(session.exercises.enumerated()), id: \.element.id) { idx, entry in
                 if entry.status == "skipped" {
-                    Button("Вернуть \"\(store.exercise(entry.actualID).title)\"") {
+                    Button("Вернуть \"\(store.exercise(entry.actualID, workoutID: workout.id).title)\"") {
                         store.recoverExercise(at: idx)
                     }
                 }
@@ -425,7 +434,7 @@ struct PremiumWorkoutView: View {
             Button("Отмена", role: .cancel) {}
         } message: { Text("Упражнение вернётся на своё место в тренировке, все значения сохранятся.") }
     }
-    private func exerciseRow(_ entry: ExerciseLog, index: Int) -> some View { TeenCard { HStack(spacing: 13) { Image(uiImage: exerciseUIImage(store.exercise(entry.actualID).image)).resizable().scaledToFill().frame(width: 54, height: 54).clipShape(Circle()); VStack(alignment: .leading, spacing: 4) { Text(store.exercise(entry.actualID).title).font(.subheadline.weight(.semibold)); Text(entry.status == "skipped" ? "Пропущено" : "Упражнение \(index + 1)").font(.caption).foregroundStyle(entry.status == "skipped" ? .red : TeenTheme.muted) }; Spacer(); Image(systemName: entry.status == "completed" ? "checkmark.circle.fill" : "chevron.right").foregroundStyle(entry.status == "completed" ? TeenTheme.ice : TeenTheme.muted) } } }
+    private func exerciseRow(_ entry: ExerciseLog, index: Int) -> some View { let exercise = store.exercise(entry.actualID, workoutID: workout.id); return TeenCard { HStack(spacing: 13) { Image(uiImage: exerciseUIImage(exercise.image, imageData: exercise.imageData)).resizable().scaledToFill().frame(width: 54, height: 54).clipShape(Circle()); VStack(alignment: .leading, spacing: 4) { Text(exercise.title).font(.subheadline.weight(.semibold)); Text(entry.status == "skipped" ? "Пропущено" : "Упражнение \(index + 1)").font(.caption).foregroundStyle(entry.status == "skipped" ? .red : TeenTheme.muted) }; Spacer(); Image(systemName: entry.status == "completed" ? "checkmark.circle.fill" : "chevron.right").foregroundStyle(entry.status == "completed" ? TeenTheme.ice : TeenTheme.muted) } } }
 }
 
 struct PremiumExerciseView: View {
@@ -441,7 +450,7 @@ struct PremiumExerciseView: View {
     private let skipThreshold: CGFloat = -80
     private let minimumDrag: CGFloat = 55
     var body: some View {
-        let session = store.current(workout); let entry = session.exercises[index]; let exercise = store.exercise(entry.actualID)
+        let session = store.current(workout); let entry = session.exercises[index]; let exercise = store.exercise(entry.actualID, workoutID: workout.id)
         ScrollView { VStack(spacing: 16) { hero(exercise, session: session); setCard(entry); actionRow(entry); history(entry); notes(entry); Button(index + 1 < session.exercises.count ? "Сохранить и далее" : "К списку") { advance(session) }.font(.headline).frame(maxWidth: .infinity).padding(.vertical, 15).foregroundStyle(TeenTheme.ink).background(TeenTheme.lime, in: Capsule()).buttonStyle(TeenPressStyle()); Button(entry.status == "skipped" ? "Вернуть упражнение" : "Пропустить упражнение") { if entry.status == "skipped" { recover() } else { skip() } }.font(.caption.weight(.medium)).foregroundStyle(entry.status == "skipped" ? TeenTheme.lime : .red) }.padding(20).padding(.bottom, 120) }
             .background(TeenTheme.ink)
             .navigationBarTitleDisplayMode(.inline)
@@ -491,7 +500,7 @@ struct PremiumExerciseView: View {
                 Button("ОК", role: .cancel) {}
             } message: { Text("Вы можете вернуть это упражнение позже в списке тренировки") }
     }
-    private func hero(_ exercise: Exercise, session: Session) -> some View { TeenCard { VStack(spacing: 12) { ZStack { Circle().stroke(TeenTheme.raised, lineWidth: 6); Circle().trim(from: 0, to: Double(index + 1) / Double(session.exercises.count)).stroke(TeenTheme.ice, style: StrokeStyle(lineWidth: 6, lineCap: .round)).rotationEffect(.degrees(-90)); Image(uiImage: exerciseUIImage(exercise.image)).resizable().scaledToFill().frame(width: 92, height: 92).clipShape(Circle()) }.frame(width: 108, height: 108); Text(exercise.title.uppercased()).font(.headline).multilineTextAlignment(.center); Text("Тренировка · упражнение \(index + 1)").font(.caption).foregroundStyle(TeenTheme.muted) } .frame(maxWidth: .infinity) } }
+    private func hero(_ exercise: Exercise, session: Session) -> some View { TeenCard { VStack(spacing: 12) { ZStack { Circle().stroke(TeenTheme.raised, lineWidth: 6); Circle().trim(from: 0, to: session.exercises.isEmpty ? 0 : Double(index + 1) / Double(session.exercises.count)).stroke(TeenTheme.ice, style: StrokeStyle(lineWidth: 6, lineCap: .round)).rotationEffect(.degrees(-90)); Image(uiImage: exerciseUIImage(exercise.image, imageData: exercise.imageData)).resizable().scaledToFill().frame(width: 92, height: 92).clipShape(Circle()) }.frame(width: 108, height: 108); Text(exercise.title.uppercased()).font(.headline).multilineTextAlignment(.center); Text("Тренировка · упражнение \(index + 1)").font(.caption).foregroundStyle(TeenTheme.muted) } .frame(maxWidth: .infinity) } }
     private func setCard(_ entry: ExerciseLog) -> some View { TeenCard { VStack(alignment: .leading, spacing: 12) { TeenSectionTitle("подходы", detail: "вес · повторы"); ForEach(entry.sets.indices, id: \.self) { row in setRow(entry.sets[row], row: row, totalCount: entry.sets.count) }; HStack { Button { store.mutate { $0.exercises[index].sets.append(SetLog()) } } label: { Label("Подход", systemImage: "plus").font(.subheadline.weight(.bold)).foregroundStyle(TeenTheme.lime) }; Spacer(); if entry.sets.count > 2 { Button("Удалить") { store.mutate { $0.exercises[index].sets.removeLast() } }.foregroundStyle(.red).font(.caption) } } } } }
     private func setRow(_ set: SetLog, row: Int, totalCount: Int) -> some View {
         return HStack(spacing: 8) {
@@ -523,7 +532,7 @@ struct PremiumExerciseView: View {
                 }
             }
             if isExpandedNotes {
-                TextEditor(text: Binding(get: { store.instructions[entry.exerciseID] ?? TechniqueGuide.instruction(for: entry.exerciseID) }, set: { store.instructions[entry.exerciseID] = $0; store.save() })).scrollContentBackground(.hidden).frame(minHeight: 100).padding(6).background(TeenTheme.raised, in: RoundedRectangle(cornerRadius: 10))
+                TextEditor(text: Binding(get: { store.exerciseInstruction(for: entry, workoutID: workout.id) ?? store.exercise(entry.actualID, workoutID: workout.id).technique }, set: { store.setExerciseInstruction($0, for: entry, workoutID: workout.id) })).scrollContentBackground(.hidden).frame(minHeight: 100).padding(6).background(TeenTheme.raised, in: RoundedRectangle(cornerRadius: 10))
                 Text("Подсказка для безопасного выполнения. Выбирай комфортный вес и диапазон движения.").font(.caption2).foregroundStyle(TeenTheme.muted)
             }
         } }
@@ -1200,7 +1209,7 @@ struct WorkoutLibraryView: View {
             }
         }.padding(20).padding(.bottom, 30) }
         .background(TeenTheme.ink.ignoresSafeArea()).navigationTitle("Тренировки").toolbar { ToolbarItem(placement: .topBarTrailing) { Menu { Button("Новая тренировка", systemImage: "dumbbell") { editing = CustomWorkout(name: "") }; Button("Добавить упражнение", systemImage: "plus") { creatingExercise = true } } label: { Image(systemName: "plus") } } }
-        .sheet(item: $editing) { workout in WorkoutEditorView(workout: workout).environment(store) }
+        .sheet(item: $editing) { workout in WorkoutEditorView(workout: workout).environment(store).id(workout.id) }
         .sheet(isPresented: $creatingExercise) { ExerciseEditorView(exercise: nil) { store.saveExercise($0) }.environment(store).presentationDetents([.medium, .large]) }
     }
 }
@@ -1232,7 +1241,7 @@ struct WorkoutEditorView: View {
                             .padding(14)
                             .background(TeenTheme.ink, in: RoundedRectangle(cornerRadius: 14))
                     }
-                    editorCard(title: "Упражнения", detail: "Перетаскивайте, чтобы изменить порядок") {
+                    editorCard(title: "Упражнения") {
                         VStack(spacing: 0) {
                             ForEach(Array(exercises.enumerated()), id: \.element.id) { index, exercise in
                                 HStack(spacing: 10) {
@@ -1248,9 +1257,20 @@ struct WorkoutEditorView: View {
                                     }.padding(.vertical, 13)
                                   }.buttonStyle(.plain)
                                   Button { replacingExerciseIndex = index; showPicker = true } label: { Label("Заменить", systemImage: "arrow.triangle.2.circlepath").font(.caption.weight(.semibold)).foregroundStyle(TeenTheme.lime).padding(.horizontal, 10).padding(.vertical, 8).background(TeenTheme.ink, in: Capsule()) }.buttonStyle(.plain).accessibilityLabel("Заменить упражнение \(exercise.name)")
+                                  Menu {
+                                      if index > 0 {
+                                          Button("Переместить выше", systemImage: "arrow.up") { exercises.swapAt(index, index - 1) }
+                                      }
+                                      if index + 1 < exercises.count {
+                                          Button("Переместить ниже", systemImage: "arrow.down") { exercises.swapAt(index, index + 1) }
+                                      }
+                                      Button("Удалить упражнение", systemImage: "trash", role: .destructive) { exercises.remove(at: index) }
+                                  } label: {
+                                      Image(systemName: "ellipsis.circle").font(.title3).foregroundStyle(TeenTheme.muted).padding(.leading, 2)
+                                  }
                                 }
                                 if index < exercises.count - 1 { Divider().overlay(TeenTheme.line) }
-                            }.onDelete { exercises.remove(atOffsets: $0) }.onMove { exercises.move(fromOffsets: $0, toOffset: $1) }
+                            }
                             Button { showPicker = true } label: {
                                 Label("Добавить упражнение", systemImage: "plus").font(.subheadline.weight(.semibold)).foregroundStyle(TeenTheme.lime).frame(maxWidth: .infinity, alignment: .leading).padding(.top, 14)
                             }
@@ -1268,13 +1288,19 @@ struct WorkoutEditorView: View {
             .sheet(isPresented: $showExercise) {
                 ExerciseEditorView(exercise: exerciseEditor) { value in
                     if let i = exercises.firstIndex(where: { $0.id == value.id }) { exercises[i] = value }
-                }.environment(store).presentationDetents([.medium, .large])
+                }.environment(store).id(exerciseEditor?.id).presentationDetents([.medium, .large])
             }
             .sheet(isPresented: $showPicker) {
                 CatalogExercisePicker { choice in
-                    let value = choice.custom ?? CustomExercise(sourceID: choice.id, name: choice.title, muscleGroup: choice.muscleGroup, technique: TechniqueGuide.instruction(for: choice.id))
-                    if let index = replacingExerciseIndex, exercises.indices.contains(index) { exercises[index] = value }
-                    else { exercises.append(value) }
+                    var value = choice.custom ?? CustomExercise(sourceID: choice.id, name: choice.title, muscleGroup: choice.muscleGroup, technique: TechniqueGuide.instruction(for: choice.id))
+                    let targetIndex = replacingExerciseIndex.flatMap { exercises.indices.contains($0) ? $0 : nil }
+                    if let targetIndex {
+                        value.id = exercises[targetIndex].id
+                        exercises[targetIndex] = value
+                    } else {
+                        if exercises.contains(where: { $0.id == value.id }) { value.id = UUID() }
+                        exercises.append(value)
+                    }
                     replacingExerciseIndex = nil
                     showPicker = false
                 }.environment(store).presentationDetents([.medium, .large])
@@ -1362,7 +1388,10 @@ struct ExerciseEditorView: View {
                 }
             }
             .onChange(of: selectedPhoto) { _, item in
-                Task { if let data = try? await item?.loadTransferable(type: Data.self), let image = UIImage(data: data), let jpeg = image.jpegData(compressionQuality: 0.78), jpeg.count <= 1_500_000 { imageData = jpeg } }
+                Task {
+                    guard let data = try? await item?.loadTransferable(type: Data.self), let image = UIImage(data: data) else { return }
+                    if let compressed = compressedPhotoData(image) { imageData = compressed }
+                }
             }
             .sheet(isPresented: $showReplacement) {
                 CatalogExercisePicker { choice in
@@ -1388,6 +1417,16 @@ struct ExerciseEditorView: View {
     }
 
     private func fieldLabel(_ title: String) -> some View { Text(title).font(.caption.weight(.medium)).foregroundStyle(TeenTheme.muted) }
+
+    private func compressedPhotoData(_ image: UIImage) -> Data? {
+        for dimension: CGFloat in [1800, 1400, 1000, 700] {
+            let photo = image.preparingThumbnail(of: CGSize(width: dimension, height: dimension)) ?? image
+            for quality: CGFloat in [0.82, 0.74, 0.66, 0.58, 0.5, 0.42, 0.35] {
+                if let data = photo.jpegData(compressionQuality: quality), data.count <= 1_500_000 { return data }
+            }
+        }
+        return nil
+    }
 }
 struct CatalogExercisePicker: View {
     @Environment(\.dismiss) private var dismiss
@@ -1400,7 +1439,7 @@ struct CatalogExercisePicker: View {
         var seen = Set<String>()
         return choices.filter { seen.insert($0.title.trimmingCharacters(in: .whitespacesAndNewlines).folding(options: [.caseInsensitive, .diacriticInsensitive], locale: .current)).inserted }
     }
-    var body: some View { NavigationStack { List { ForEach(allChoices, id: \.id) { row($0) } } .navigationTitle("Выбрать упражнение") .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Отмена") { dismiss() } } } } }
+    var body: some View { NavigationStack { List { ForEach(Array(allChoices.enumerated()), id: \.offset) { _, choice in row(choice) } } .navigationTitle("Выбрать упражнение") .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Отмена") { dismiss() } } } } }
     private func row(_ choice: ExerciseChoice) -> some View { Button { onPick(choice); dismiss() } label: { HStack { Image(systemName: "circle.grid.2x2.fill").foregroundStyle(TeenTheme.lime); Text(choice.title); Spacer(); Text(choice.muscleGroup).font(.caption).foregroundStyle(.secondary) } } }
 }
 struct ExerciseChoice { let id: String; let title: String; let muscleGroup: String; let custom: CustomExercise? }
