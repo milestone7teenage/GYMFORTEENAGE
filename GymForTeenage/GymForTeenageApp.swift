@@ -58,11 +58,11 @@ struct Training: Identifiable { let id: String; let title: String; let exercises
 enum Catalog {
  static let all: [Exercise] = [
  .init(id:"butterfly",title:"Бабочка",image:"Бабочка",muscleGroup:"грудь"), .init(id:"tbar",title:"Тяга Т-грифа",image:"Тяга Т-Грифа",muscleGroup:"спина"), .init(id:"shoulder",title:"Жим плеч",image:"Жим плеч",muscleGroup:"плечи"), .init(id:"curlleg",title:"Сгибание ног",image:"Сгибание ног",muscleGroup:"ноги"), .init(id:"extendleg",title:"Разгибание ног",image:"Разгибание ног",muscleGroup:"ноги"), .init(id:"hammer",title:"Молотки",image:"Молотки",muscleGroup:"руки"), .init(id:"triceps",title:"Трицепс в блоке",image:"Трицепс в блоке",muscleGroup:"руки"), .init(id:"hammerpress",title:"Жим груди в Хаммере",image:"Жим груди в Хаммере",muscleGroup:"грудь"), .init(id:"pullup",title:"Подтягивания",image:"Подтягивания",muscleGroup:"спина"), .init(id:"raises",title:"Махи плечами",image:"Махи плечами",muscleGroup:"плечи"), .init(id:"hack",title:"Жим в гакке",image:"Жим в гакке",muscleGroup:"ноги"), .init(id:"cablebiceps",title:"Бицепс в блоке",image:"Бицепс в блоке",muscleGroup:"руки"), .init(id:"incline",title:"Жим под наклоном",image:"Жим под наклоном",muscleGroup:"грудь"), .init(id:"pulldown",title:"Тяга вертикального блока",image:"Тяга вертикального блока",muscleGroup:"спина"), .init(id:"seatedbiceps",title:"Бицепс сидя",image:"Бицепс сидя",muscleGroup:"руки")]
- static func e(_ id:String)->Exercise { all.first{$0.id == id}! }
+ static func e(_ id:String)->Exercise { all.first{$0.id == id} ?? Exercise(id:id,title:id,image:"",muscleGroup:"упражнение") }
  static let workouts: [Training] = [
- .init(id:"w1",title:"вт",exercises:["butterfly","tbar","shoulder","curlleg","extendleg","hammer","triceps"].map(e)),
- .init(id:"w2",title:"чт",exercises:["hammerpress","pullup","raises","hack","cablebiceps","triceps"].map(e)),
- .init(id:"w3",title:"сб",exercises:["incline","pulldown","shoulder","curlleg","extendleg","seatedbiceps","triceps"].map(e))]
+ .init(id:"w1",title:"Вторник",exercises:["butterfly","tbar","shoulder","curlleg","extendleg","hammer","triceps"].map(e)),
+ .init(id:"w2",title:"Четверг",exercises:["hammerpress","pullup","raises","hack","cablebiceps","triceps"].map(e)),
+ .init(id:"w3",title:"Суббота",exercises:["incline","pulldown","shoulder","curlleg","extendleg","seatedbiceps","triceps"].map(e))]
 }
 
 @MainActor @Observable final class Store {
@@ -77,6 +77,10 @@ enum Catalog {
   func save(){ guard persistenceAvailable else { self.error="Локальный файл повреждён; сохранение заблокировано, чтобы не затереть исходные данные"; return }; do { let b=Backup(records:records,measures:measures,water:water,session:session,instructions:instructions,reminders:reminders,creatineLog:creatineLog,creatineReminder:creatineReminder,creatineHour:creatineHour,customWorkouts:customWorkouts,workoutOverrides:workoutOverrides,customExercises:customExercises); let data=try JSONEncoder.pretty.encode(b); try data.write(to:url,options:.atomic) } catch { self.error="Не удалось сохранить данные: \(error.localizedDescription)" } }
   func load(){ guard let d=try? Data(contentsOf:url) else{return}; do { let b=try JSONDecoder.iso.decode(Backup.self,from:d); try BackupValidator.validate(b); records=b.records;measures=b.measures;water=b.water;session=b.session;instructions=b.instructions;reminders=b.reminders;creatineLog=b.creatineLog ?? [:];creatineReminder=b.creatineReminder ?? false;creatineHour=b.creatineHour ?? 20;customWorkouts=b.customWorkouts ?? [];workoutOverrides=b.workoutOverrides;customExercises=b.customExercises } catch { persistenceAvailable=false; self.error="Не удалось прочитать локальные данные: \(error.localizedDescription)" } }
   var editableWorkouts: [CustomWorkout] { Catalog.workouts.enumerated().map { index, training in workoutOverrides[training.id] ?? CustomWorkout(id: Self.builtinIDs[index], sourceID: training.id, name: training.title, icon: Self.builtinIcons[index], exercises: training.exercises.map { CustomExercise(sourceID: $0.id, name: $0.title, muscleGroup: $0.muscleGroup, technique: TechniqueGuide.instruction(for: $0.id)) }) } + customWorkouts }
+  func exerciseID(for workoutID: String, slot: Int, fallback: String) -> String {
+      guard let override = workoutOverrides[workoutID], override.exercises.indices.contains(slot) else { return fallback }
+      return override.exercises[slot].sourceID ?? fallback
+  }
   func saveWorkout(_ workout: CustomWorkout) { if let sourceID=workout.sourceID { workoutOverrides[sourceID]=workout } else if let i=customWorkouts.firstIndex(where:{$0.id==workout.id}) { customWorkouts[i]=workout } else { customWorkouts.append(workout) }; save() }
   func saveExercise(_ exercise: CustomExercise) { if let i=customExercises.firstIndex(where:{$0.id==exercise.id}) { customExercises[i]=exercise } else { customExercises.append(exercise) }; save() }
   static let builtinIDs = [UUID(uuidString:"00000000-0000-0000-0000-000000000001")!, UUID(uuidString:"00000000-0000-0000-0000-000000000002")!, UUID(uuidString:"00000000-0000-0000-0000-000000000003")!]
@@ -87,7 +91,7 @@ enum Catalog {
   func addWater(){ guard todayML<3000 else{return}; if let i=water.firstIndex(where:{$0.day==today}){water[i].ml=min(3000,water[i].ml+200)}; UIImpactFeedbackGenerator(style:.soft).impactOccurred();save() }
   func current(_ workout:Training)->Session { 
      if let s=session, s.workoutID == workout.id { return s }
-     let s=Session(workoutID:workout.id,exercises:workout.exercises.enumerated().map{ExerciseLog(slotID:"\(workout.id)-\($0.offset)",exerciseID:$0.element.id,actualID:$0.element.id)})
+     let s=Session(workoutID:workout.id,exercises:workout.exercises.enumerated().map{ExerciseLog(slotID:"\(workout.id)-\($0.offset)",exerciseID:$0.element.id,actualID:exerciseID(for:workout.id,slot:$0.offset,fallback:$0.element.id))})
      session=s
      save()
      return s 

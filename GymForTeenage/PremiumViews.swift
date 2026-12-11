@@ -239,12 +239,12 @@ struct PremiumHomeView: View {
     }
     private func workoutCard(_ workout: Training, isSelected: Bool = false) -> some View {
         let active = store.hasRealActiveWorkout && store.session?.workoutID == workout.id
-        let dayOfWeek = workout.id == "w1" ? "ВТ" : (workout.id == "w2" ? "ЧТ" : "СБ")
+        let dayOfWeek = workout.title
         let ordinal = (Catalog.workouts.firstIndex(where: { $0.id == workout.id }) ?? 0) + 1
         return NavigationLink { PremiumWorkoutView(workout: workout) } label: {
             TeenCard {
                 HStack(spacing: 14) {
-                    Text(dayOfWeek).font(.system(.title2, design: .rounded, weight: .bold)).foregroundStyle(active ? TeenTheme.lime : (isSelected ? TeenTheme.lime : .white)).frame(width: 42, height: 42).background((active ? TeenTheme.lime : (isSelected ? TeenTheme.lime : .white)).opacity(0.13), in: Circle())
+                    Text(dayOfWeek).font(.system(.caption, design: .rounded, weight: .bold)).foregroundStyle(active ? TeenTheme.lime : (isSelected ? TeenTheme.lime : .white)).padding(.horizontal, 12).frame(height: 42).background((active ? TeenTheme.lime : (isSelected ? TeenTheme.lime : .white)).opacity(0.13), in: Capsule())
                     VStack(alignment: .leading, spacing: 3) {
                         Text("Тренировка \(ordinal)").font(.headline)
                     }
@@ -962,7 +962,6 @@ struct PremiumSettingsView: View {
             HStack { VStack(alignment: .leading, spacing: 4) { Text("настройки").font(.system(.largeTitle, design: .rounded, weight: .bold)) }; Spacer() }
             NavigationLink { WorkoutLibraryView() } label: {
                 HStack(spacing: 13) {
-                    Image(systemName: "dumbbell.fill").foregroundStyle(TeenTheme.lime).font(.title3).frame(width: 38, height: 38).background(TeenTheme.lime.opacity(0.12), in: Circle())
                     VStack(alignment: .leading, spacing: 3) { Text("Тренировки").font(.headline) }
                     Spacer(); Image(systemName: "chevron.right").font(.caption).foregroundStyle(TeenTheme.muted)
                 }
@@ -1210,31 +1209,185 @@ struct WorkoutEditorView: View {
     @Environment(Store.self) private var store
     @Environment(\.dismiss) private var dismiss
     let workout: CustomWorkout?
-    @State private var name: String; @State private var exercises: [CustomExercise]
-    @State private var exerciseEditor: CustomExercise?; @State private var showExercise = false; @State private var showPicker = false
-    init(workout: CustomWorkout) { self.workout = workout.name.isEmpty ? nil : workout; _name = State(initialValue: workout.name); _exercises = State(initialValue: workout.exercises) }
-    var body: some View { NavigationStack { Form {
-        Section("Основное") { TextField("Название", text: $name) }
-        Section("Упражнения") { ForEach(exercises) { exercise in Button { exerciseEditor = exercise; showExercise = true } label: { HStack { Image(systemName: "circle.fill").font(.caption).foregroundStyle(TeenTheme.lime); VStack(alignment: .leading) { Text(exercise.name).foregroundStyle(.primary); Text("\(exercise.sets) подхода · \(exercise.muscleGroup)").font(.caption).foregroundStyle(.secondary) }; Spacer(); Image(systemName: "chevron.right").font(.caption) } } }.onDelete { exercises.remove(atOffsets: $0) }.onMove { exercises.move(fromOffsets: $0, toOffset: $1) }; Button("Добавить упражнение") { showPicker = true }.foregroundStyle(TeenTheme.lime) }
-    }.scrollContentBackground(.hidden).background(TeenTheme.ink).navigationTitle(workout == nil ? "Новая тренировка" : "Редактирование").toolbar { ToolbarItem(placement: .cancellationAction) { Button("Отмена") { dismiss() } }; ToolbarItem(placement: .confirmationAction) { Button("Сохранить") { save() }.disabled(name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty) } }.sheet(isPresented: $showExercise) { ExerciseEditorView(exercise: exerciseEditor) { value in if let i = exercises.firstIndex(where: { $0.id == value.id }) { exercises[i] = value } }.environment(store).presentationDetents([.medium, .large]) }.sheet(isPresented: $showPicker) { CatalogExercisePicker { exercise in let value = exercise.custom ?? CustomExercise(sourceID: exercise.id, name: exercise.title, muscleGroup: exercise.muscleGroup, technique: TechniqueGuide.instruction(for: exercise.id)); exercises.append(value); showPicker = false }.environment(store).presentationDetents([.medium, .large]) } } }
-    private func save() { store.saveWorkout(CustomWorkout(id: workout?.id ?? UUID(), sourceID: workout?.sourceID, name: name.trimmingCharacters(in: .whitespacesAndNewlines), exercises: exercises)); dismiss() }
+    @State private var name: String
+    @State private var exercises: [CustomExercise]
+    @State private var exerciseEditor: CustomExercise?
+    @State private var showExercise = false
+    @State private var showPicker = false
+
+    init(workout: CustomWorkout) {
+        self.workout = workout.name.isEmpty ? nil : workout
+        _name = State(initialValue: workout.name)
+        _exercises = State(initialValue: workout.exercises)
+    }
+
+    var body: some View {
+        NavigationStack {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 18) {
+                    editorCard(title: "Название") {
+                        TextField("Название тренировки", text: $name)
+                            .font(.body)
+                            .padding(14)
+                            .background(TeenTheme.ink, in: RoundedRectangle(cornerRadius: 14))
+                    }
+                    editorCard(title: "Упражнения", detail: "Перетаскивайте, чтобы изменить порядок") {
+                        VStack(spacing: 0) {
+                            ForEach(Array(exercises.enumerated()), id: \.element.id) { index, exercise in
+                                Button { exerciseEditor = exercise; showExercise = true } label: {
+                                    HStack(spacing: 12) {
+                                        Text(String(format: "%02d", index + 1)).font(.caption.monospacedDigit().weight(.semibold)).foregroundStyle(TeenTheme.muted).frame(width: 28)
+                                        VStack(alignment: .leading, spacing: 4) {
+                                            Text(exercise.name).font(.subheadline.weight(.semibold)).foregroundStyle(.white)
+                                            Text("\(exercise.sets) подхода · \(exercise.muscleGroup)").font(.caption).foregroundStyle(TeenTheme.muted)
+                                        }
+                                        Spacer()
+                                        Image(systemName: "chevron.right").font(.caption).foregroundStyle(TeenTheme.muted)
+                                    }.padding(.vertical, 13)
+                                }.buttonStyle(.plain)
+                                if index < exercises.count - 1 { Divider().overlay(TeenTheme.line) }
+                            }.onDelete { exercises.remove(atOffsets: $0) }.onMove { exercises.move(fromOffsets: $0, toOffset: $1) }
+                            Button { showPicker = true } label: {
+                                Label("Добавить упражнение", systemImage: "plus").font(.subheadline.weight(.semibold)).foregroundStyle(TeenTheme.lime).frame(maxWidth: .infinity, alignment: .leading).padding(.top, 14)
+                            }
+                        }
+                    }
+                }.padding(20).padding(.bottom, 30)
+            }
+            .background(TeenTheme.ink.ignoresSafeArea())
+            .navigationTitle(workout == nil ? "Новая тренировка" : "Редактирование")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) { Button("Отмена") { dismiss() } }
+                ToolbarItem(placement: .confirmationAction) { Button("Сохранить") { save() }.disabled(name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty) }
+            }
+            .sheet(isPresented: $showExercise) {
+                ExerciseEditorView(exercise: exerciseEditor) { value in
+                    if let i = exercises.firstIndex(where: { $0.id == value.id }) { exercises[i] = value }
+                }.environment(store).presentationDetents([.medium, .large])
+            }
+            .sheet(isPresented: $showPicker) {
+                CatalogExercisePicker { choice in
+                    let value = choice.custom ?? CustomExercise(sourceID: choice.id, name: choice.title, muscleGroup: choice.muscleGroup, technique: TechniqueGuide.instruction(for: choice.id))
+                    exercises.append(value)
+                    showPicker = false
+                }.environment(store).presentationDetents([.medium, .large])
+            }
+        }
+    }
+
+    private func editorCard<Content: View>(title: String, detail: String? = nil, @ViewBuilder content: () -> Content) -> some View {
+        VStack(alignment: .leading, spacing: 13) {
+            VStack(alignment: .leading, spacing: 4) {
+                Text(title).font(.headline)
+                if let detail { Text(detail).font(.caption).foregroundStyle(TeenTheme.muted) }
+            }
+            content()
+        }.padding(16).frame(maxWidth: .infinity, alignment: .leading).background(TeenTheme.raised, in: RoundedRectangle(cornerRadius: 20)).overlay(RoundedRectangle(cornerRadius: 20).stroke(TeenTheme.line))
+    }
+
+    private func save() {
+        store.saveWorkout(CustomWorkout(id: workout?.id ?? UUID(), sourceID: workout?.sourceID, name: name.trimmingCharacters(in: .whitespacesAndNewlines), exercises: exercises))
+        dismiss()
+    }
 }
 
 struct ExerciseEditorView: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(Store.self) private var store
-    let original: CustomExercise?; let onSave: (CustomExercise) -> Void
-    @State private var name: String; @State private var group: String; @State private var technique: String; @State private var sets: Int; @State private var imageData: Data?; @State private var selectedPhoto: PhotosPickerItem?; @State private var showReplacement = false
-    init(exercise: CustomExercise?, onSave: @escaping (CustomExercise) -> Void) { original = exercise; self.onSave = onSave; _name = State(initialValue: exercise?.name ?? ""); _group = State(initialValue: exercise?.muscleGroup ?? ""); _technique = State(initialValue: exercise?.technique ?? ""); _sets = State(initialValue: exercise?.sets ?? 3); _imageData = State(initialValue: exercise?.imageData) }
-    var body: some View { NavigationStack { Form { TextField("Название", text: $name); TextField("Группа мышц", text: $group); Stepper("Подходы: \(sets)", value: $sets, in: 1...12); TextField("Техника", text: $technique, axis: .vertical).lineLimit(3...8); photoSection; if original != nil { Button("Заменить упражнение") { showReplacement = true }.foregroundStyle(TeenTheme.lime) } }.navigationTitle("Упражнение").toolbar { ToolbarItem(placement: .cancellationAction) { Button("Отмена") { dismiss() } }; ToolbarItem(placement: .confirmationAction) { Button("Готово") { onSave(CustomExercise(id: original?.id ?? UUID(), sourceID: original?.sourceID, name: name.trimmingCharacters(in: .whitespacesAndNewlines), muscleGroup: group, technique: technique, sets: sets, imageData: imageData)); dismiss() }.disabled(name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty) } }.onChange(of: selectedPhoto) { _, item in Task { if let data = try? await item?.loadTransferable(type: Data.self), let image = UIImage(data: data), let jpeg = image.jpegData(compressionQuality: 0.78), jpeg.count <= 1_500_000 { imageData = jpeg } } }.sheet(isPresented: $showReplacement) { CatalogExercisePicker { choice in name = choice.title; group = choice.muscleGroup; technique = choice.custom?.technique ?? TechniqueGuide.instruction(for: choice.id); imageData = choice.custom?.imageData; onSave(CustomExercise(id: original?.id ?? UUID(), sourceID: choice.custom?.sourceID ?? choice.id, name: name, muscleGroup: group, technique: technique, sets: sets, imageData: imageData)); dismiss() }.environment(store).presentationDetents([.medium, .large]) } } }
-    @ViewBuilder private var photoSection: some View { Section("Фото") { if let imageData, let image = UIImage(data: imageData) { Image(uiImage: image).resizable().scaledToFit().frame(maxHeight: 180).frame(maxWidth: .infinity).clipShape(RoundedRectangle(cornerRadius: 12)); Button("Удалить фото", role: .destructive) { self.imageData = nil } }; PhotosPicker(selection: $selectedPhoto, matching: .images) { Label(imageData == nil ? "Выбрать фото" : "Заменить фото", systemImage: "photo") } } }
-}
+    let original: CustomExercise?
+    let onSave: (CustomExercise) -> Void
+    @State private var name: String
+    @State private var group: String
+    @State private var technique: String
+    @State private var sets: Int
+    @State private var imageData: Data?
+    @State private var selectedPhoto: PhotosPickerItem?
+    @State private var showReplacement = false
 
+    init(exercise: CustomExercise?, onSave: @escaping (CustomExercise) -> Void) {
+        original = exercise; self.onSave = onSave
+        _name = State(initialValue: exercise?.name ?? "")
+        _group = State(initialValue: exercise?.muscleGroup ?? "")
+        _technique = State(initialValue: exercise?.technique ?? "")
+        _sets = State(initialValue: exercise?.sets ?? 3)
+        _imageData = State(initialValue: exercise?.imageData)
+    }
+
+    var body: some View {
+        NavigationStack {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 16) {
+                    editorCard(title: "Основное") {
+                        labeledField("Название", text: $name, hint: "Например, тяга блока")
+                        labeledField("Группа мышц", text: $group, hint: "Например, спина")
+                        VStack(alignment: .leading, spacing: 8) {
+                            fieldLabel("Количество подходов")
+                            Stepper("\(sets) подхода", value: $sets, in: 1...12).padding(12).background(TeenTheme.ink, in: RoundedRectangle(cornerRadius: 14))
+                        }
+                    }
+                    editorCard(title: "Техника") {
+                        TextField("Описание выполнения", text: $technique, axis: .vertical).lineLimit(4...9).padding(13).background(TeenTheme.ink, in: RoundedRectangle(cornerRadius: 14))
+                    }
+                    editorCard(title: "Фото", detail: "Можно выбрать изображение из галереи") {
+                        if let imageData, let image = UIImage(data: imageData) {
+                            Image(uiImage: image).resizable().scaledToFit().frame(maxHeight: 190).frame(maxWidth: .infinity).clipShape(RoundedRectangle(cornerRadius: 14))
+                            Button("Удалить фото", role: .destructive) { self.imageData = nil }
+                        }
+                        PhotosPicker(selection: $selectedPhoto, matching: .images) {
+                            Label(imageData == nil ? "Выбрать фото" : "Заменить фото", systemImage: "photo").font(.subheadline.weight(.semibold)).foregroundStyle(TeenTheme.lime).frame(maxWidth: .infinity, alignment: .leading)
+                        }
+                    }
+                    if original != nil {
+                        Button { showReplacement = true } label: { Label("Выбрать существующее упражнение", systemImage: "arrow.triangle.2.circlepath").font(.subheadline.weight(.semibold)).foregroundStyle(TeenTheme.lime).frame(maxWidth: .infinity).padding(15).background(TeenTheme.raised, in: RoundedRectangle(cornerRadius: 16)) }
+                    }
+                }.padding(20).padding(.bottom, 30)
+            }
+            .background(TeenTheme.ink.ignoresSafeArea())
+            .navigationTitle("Упражнение")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) { Button("Отмена") { dismiss() } }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Готово") {
+                        onSave(CustomExercise(id: original?.id ?? UUID(), sourceID: original?.sourceID, name: name.trimmingCharacters(in: .whitespacesAndNewlines), muscleGroup: group, technique: technique, sets: sets, imageData: imageData))
+                        dismiss()
+                    }.disabled(name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                }
+            }
+            .onChange(of: selectedPhoto) { _, item in
+                Task { if let data = try? await item?.loadTransferable(type: Data.self), let image = UIImage(data: data), let jpeg = image.jpegData(compressionQuality: 0.78), jpeg.count <= 1_500_000 { imageData = jpeg } }
+            }
+            .sheet(isPresented: $showReplacement) {
+                CatalogExercisePicker { choice in
+                    name = choice.title; group = choice.muscleGroup
+                    technique = choice.custom?.technique ?? TechniqueGuide.instruction(for: choice.id)
+                    imageData = choice.custom?.imageData
+                    onSave(CustomExercise(id: original?.id ?? UUID(), sourceID: choice.id, name: name, muscleGroup: group, technique: technique, sets: sets, imageData: imageData))
+                    dismiss()
+                }.environment(store).presentationDetents([.medium, .large])
+            }
+        }
+    }
+
+    private func editorCard<Content: View>(title: String, detail: String? = nil, @ViewBuilder content: () -> Content) -> some View {
+        VStack(alignment: .leading, spacing: 13) {
+            VStack(alignment: .leading, spacing: 4) { Text(title).font(.headline); if let detail { Text(detail).font(.caption).foregroundStyle(TeenTheme.muted) } }
+            content()
+        }.padding(16).frame(maxWidth: .infinity, alignment: .leading).background(TeenTheme.raised, in: RoundedRectangle(cornerRadius: 20)).overlay(RoundedRectangle(cornerRadius: 20).stroke(TeenTheme.line))
+    }
+
+    private func labeledField(_ title: String, text: Binding<String>, hint: String) -> some View {
+        VStack(alignment: .leading, spacing: 8) { fieldLabel(title); TextField(hint, text: text).padding(13).background(TeenTheme.ink, in: RoundedRectangle(cornerRadius: 14)) }
+    }
+
+    private func fieldLabel(_ title: String) -> some View { Text(title).font(.caption.weight(.medium)).foregroundStyle(TeenTheme.muted) }
+}
 struct CatalogExercisePicker: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(Store.self) private var store
     let onPick: (ExerciseChoice) -> Void
-    var body: some View { NavigationStack { List { Section("Каталог") { ForEach(Catalog.all, id: \.id) { ex in row(ExerciseChoice(id: ex.id, title: ex.title, muscleGroup: ex.muscleGroup, custom: nil)) } }; if !store.customExercises.isEmpty { Section("Мои упражнения") { ForEach(store.customExercises) { ex in row(ExerciseChoice(id: ex.sourceID ?? ex.id.uuidString, title: ex.name, muscleGroup: ex.muscleGroup, custom: ex)) } } } } .navigationTitle("Выбрать упражнение") .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Отмена") { dismiss() } } } } }
+    var body: some View { NavigationStack { List { Section("Каталог") { ForEach(Catalog.all, id: \.id) { ex in row(ExerciseChoice(id: ex.id, title: ex.title, muscleGroup: ex.muscleGroup, custom: nil)) } }; let workoutExercises = store.editableWorkouts.flatMap(\.exercises); let uniqueWorkoutExercises = Dictionary(grouping: workoutExercises, by: { $0.sourceID ?? $0.name }).compactMap { $0.value.first }; if !uniqueWorkoutExercises.isEmpty { Section("Из тренировок") { ForEach(uniqueWorkoutExercises) { ex in row(ExerciseChoice(id: ex.sourceID ?? ex.id.uuidString, title: ex.name, muscleGroup: ex.muscleGroup, custom: ex)) } } }; if !store.customExercises.isEmpty { Section("Мои упражнения") { ForEach(store.customExercises) { ex in row(ExerciseChoice(id: ex.sourceID ?? ex.id.uuidString, title: ex.name, muscleGroup: ex.muscleGroup, custom: ex)) } } } } .navigationTitle("Выбрать упражнение") .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Отмена") { dismiss() } } } } }
     private func row(_ choice: ExerciseChoice) -> some View { Button { onPick(choice); dismiss() } label: { HStack { Image(systemName: "circle.grid.2x2.fill").foregroundStyle(TeenTheme.lime); Text(choice.title); Spacer(); Text(choice.muscleGroup).font(.caption).foregroundStyle(.secondary) } } }
 }
 struct ExerciseChoice { let id: String; let title: String; let muscleGroup: String; let custom: CustomExercise? }
