@@ -373,7 +373,7 @@ final class AIInsightsCoordinator {
                 availability: hasKey ? (hasConsent ? .ready : .consentRequired) : .missingKey,
                 insights: previousInsights,
                 isStale: previousInsights != nil,
-                message: !hasKey ? "Сохрани API-ключ в настройках, чтобы запросить Insights." : (hasConsent ? "Сводка не обновляется автоматически. Нажми кнопку, когда захочешь отправить показатели." : "Перед анализом нужно отдельно подтвердить отправку недельных показателей.")
+                message: !hasKey ? "Сохрани API-ключ в настройках, чтобы запросить Insights." : (hasConsent ? nil : "Перед анализом нужно отдельно подтвердить отправку недельных показателей.")
             )
             return
         }
