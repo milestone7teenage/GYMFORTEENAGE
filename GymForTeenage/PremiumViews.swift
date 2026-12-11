@@ -239,7 +239,7 @@ struct PremiumHomeView: View {
     }
     private func workoutCard(_ workout: Training, isSelected: Bool = false) -> some View {
         let active = store.hasRealActiveWorkout && store.session?.workoutID == workout.id
-        let dayOfWeek = workout.title
+        let dayOfWeek = ["w1": "Вторник", "w2": "Четверг", "w3": "Суббота"][workout.id] ?? workout.title
         let ordinal = (Catalog.workouts.firstIndex(where: { $0.id == workout.id }) ?? 0) + 1
         return NavigationLink { PremiumWorkoutView(workout: workout) } label: {
             TeenCard {

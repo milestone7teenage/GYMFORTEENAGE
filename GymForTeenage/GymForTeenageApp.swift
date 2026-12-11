@@ -60,9 +60,9 @@ enum Catalog {
  .init(id:"butterfly",title:"Бабочка",image:"Бабочка",muscleGroup:"грудь"), .init(id:"tbar",title:"Тяга Т-грифа",image:"Тяга Т-Грифа",muscleGroup:"спина"), .init(id:"shoulder",title:"Жим плеч",image:"Жим плеч",muscleGroup:"плечи"), .init(id:"curlleg",title:"Сгибание ног",image:"Сгибание ног",muscleGroup:"ноги"), .init(id:"extendleg",title:"Разгибание ног",image:"Разгибание ног",muscleGroup:"ноги"), .init(id:"hammer",title:"Молотки",image:"Молотки",muscleGroup:"руки"), .init(id:"triceps",title:"Трицепс в блоке",image:"Трицепс в блоке",muscleGroup:"руки"), .init(id:"hammerpress",title:"Жим груди в Хаммере",image:"Жим груди в Хаммере",muscleGroup:"грудь"), .init(id:"pullup",title:"Подтягивания",image:"Подтягивания",muscleGroup:"спина"), .init(id:"raises",title:"Махи плечами",image:"Махи плечами",muscleGroup:"плечи"), .init(id:"hack",title:"Жим в гакке",image:"Жим в гакке",muscleGroup:"ноги"), .init(id:"cablebiceps",title:"Бицепс в блоке",image:"Бицепс в блоке",muscleGroup:"руки"), .init(id:"incline",title:"Жим под наклоном",image:"Жим под наклоном",muscleGroup:"грудь"), .init(id:"pulldown",title:"Тяга вертикального блока",image:"Тяга вертикального блока",muscleGroup:"спина"), .init(id:"seatedbiceps",title:"Бицепс сидя",image:"Бицепс сидя",muscleGroup:"руки")]
  static func e(_ id:String)->Exercise { all.first{$0.id == id} ?? Exercise(id:id,title:id,image:"",muscleGroup:"упражнение") }
  static let workouts: [Training] = [
- .init(id:"w1",title:"Вторник",exercises:["butterfly","tbar","shoulder","curlleg","extendleg","hammer","triceps"].map(e)),
- .init(id:"w2",title:"Четверг",exercises:["hammerpress","pullup","raises","hack","cablebiceps","triceps"].map(e)),
- .init(id:"w3",title:"Суббота",exercises:["incline","pulldown","shoulder","curlleg","extendleg","seatedbiceps","triceps"].map(e))]
+ .init(id:"w1",title:"вт",exercises:["butterfly","tbar","shoulder","curlleg","extendleg","hammer","triceps"].map(e)),
+ .init(id:"w2",title:"чт",exercises:["hammerpress","pullup","raises","hack","cablebiceps","triceps"].map(e)),
+ .init(id:"w3",title:"сб",exercises:["incline","pulldown","shoulder","curlleg","extendleg","seatedbiceps","triceps"].map(e))]
 }
 
 @MainActor @Observable final class Store {
