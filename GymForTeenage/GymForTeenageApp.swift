@@ -221,6 +221,9 @@ enum Catalog {
   }
   private static func reconciled(_ session: Session, with workout: Training) -> Session {
       var result = session
+      let currentExerciseLogID = session.exercises.indices.contains(session.current)
+          ? session.exercises[session.current].id
+          : nil
       var used = Set<UUID>()
       result.exercises = workout.exercises.enumerated().map { index, exercise in
           let match = session.exercises.first(where: { $0.slotID == exercise.slotID && !used.contains($0.id) })
@@ -236,7 +239,12 @@ enum Catalog {
           if entry.actualID == previousExerciseID { entry.actualID = exercise.id }
           return entry
       }
-      result.current = result.exercises.isEmpty ? 0 : min(max(session.current, 0), result.exercises.count - 1)
+      if let currentExerciseLogID,
+         let updatedIndex = result.exercises.firstIndex(where: { $0.id == currentExerciseLogID }) {
+          result.current = updatedIndex
+      } else {
+          result.current = result.exercises.isEmpty ? 0 : min(max(session.current, 0), result.exercises.count - 1)
+      }
       return result
   }
   private static func stableUUID(for value: String) -> UUID {
