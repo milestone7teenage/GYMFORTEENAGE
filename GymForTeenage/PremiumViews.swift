@@ -162,7 +162,7 @@ struct PremiumHomeView: View {
     private var workoutCarousel: some View {
         let workouts = store.trainingWorkouts
         let selectedIndex = min(selectedWorkoutIndex, max(workouts.count - 1, 0))
-        VStack(spacing: 10) {
+        return VStack(spacing: 10) {
             HStack {
                 Button { withAnimation(.spring(response: 0.3, dampingFraction: 0.7)) {
                     if selectedIndex > 0 { selectedWorkoutIndex = selectedIndex - 1 }
@@ -206,7 +206,7 @@ struct PremiumHomeView: View {
     private var workoutSwipeGesture: some Gesture {
         let workoutCount = store.trainingWorkouts.count
         let selectedIndex = min(selectedWorkoutIndex, max(workoutCount - 1, 0))
-        DragGesture(minimumDistance: 20)
+        return DragGesture(minimumDistance: 20)
             .updating($dragOffset) { value, state, _ in
                 if abs(value.translation.width) > abs(value.translation.height) && abs(value.translation.width) > 10 {
                     state = value.translation.width * 0.5
