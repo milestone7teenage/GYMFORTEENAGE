@@ -312,7 +312,8 @@ struct AIContextBuilder {
     }
 
     private func activeWorkoutTitle(workoutID: String) -> String {
-        "Активная тренировка (\(workoutTitle(name: "", workoutID: workoutID)))"
+        let day = ["w1": "вт", "w2": "чт", "w3": "сб"][workoutID]
+        return "Активная тренировка (\(day ?? workoutTitle(name: "", workoutID: workoutID)))"
     }
 
     private func isGeneralWorkoutQuestion(_ question: String) -> Bool {
@@ -381,6 +382,12 @@ struct AIContextBuilder {
 
     private func matchingExercises(in question: String) -> [Exercise] {
         let normalizedQuestion = Self.normalize(question)
+
+        // В разговорном запросе «жим ногами» в приложении подразумевается гакк.
+        // Название отдельного упражнения «Жим ногами» иначе создаёт неоднозначность.
+        if normalizedQuestion == "жим ногами" || normalizedQuestion == "жим ногам" {
+            return Catalog.all.filter { $0.id == "hack" }
+        }
 
         // Step 1: целые фразы (название, id, алиасы) на границах слов.
         // "жим" сам по себе не совпадает с "Жим в гакке": короткие подстроки не используются.
