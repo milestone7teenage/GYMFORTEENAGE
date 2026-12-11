@@ -102,7 +102,7 @@ A00000000000000000000031 = {isa = PBXResourcesBuildPhase; buildActionMask = 2147
  A00000000000000000000063 = {isa = PBXGroup; path = "GymForTeenageTests"; children = (A00000000000000000000080,A00000000000000000000082,A0000000000000000000008F,A0000000000000000000009C,A000000000000000000000AA,A000000000000000000000AB,A000000000000000000000B5,A000000000000000000000BA,); sourceTree = "<group>";};
  A00000000000000000000064 = {isa = PBXGroup; path = "Assets"; children = (A00000000000000000000065,); sourceTree = "<group>";};
  A00000000000000000000084 = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = "Assets.xcassets"; sourceTree = "<group>";};
-A00000000000000000000065 = {isa = PBXGroup; path = "упражнения"; children = (A00000000000000000000070,A00000000000000000000071,A00000000000000000000072,A00000000000000000000073,A00000000000000000000074,A00000000000000000000075,A00000000000000000000076,A00000000000000000000077,A00000000000000000000078,A00000000000000000000079,A0000000000000000000007A,A0000000000000000000007B,A0000000000000000000007C,A0000000000000000000007D,A0000000000000000000007E,A000000000000000000000D1,A000000000000000000000D3,A000000000000000000000C3,A000000000000000000000C4,); sourceTree = "<group>";};
+A00000000000000000000065 = {isa = PBXGroup; path = "упражнения"; children = (A00000000000000000000070,A00000000000000000000071,A00000000000000000000072,A00000000000000000000073,A00000000000000000000074,A00000000000000000000075,A00000000000000000000076,A00000000000000000000077,A00000000000000000000078,A00000000000000000000079,A0000000000000000000007A,A0000000000000000000007B,A0000000000000000000007C,A0000000000000000000007D,A0000000000000000000007E,A000000000000000000000D1,A000000000000000000000D3,A000000000000000000000C3,A000000000000000000000C4,A000000000000000000000C5,A000000000000000000000C6,A000000000000000000000C7,A000000000000000000000C8,A000000000000000000000C9,); sourceTree = "<group>";};
  A00000000000000000000070 = {isa = PBXFileReference; lastKnownFileType = image.png; path = "Бабочка.png"; sourceTree = "<group>";};
 		A00000000000000000000071 = {isa = PBXFileReference; lastKnownFileType = image.png; path = "Бицепс в блоке.png"; sourceTree = "<group>";};
 		A00000000000000000000072 = {isa = PBXFileReference; lastKnownFileType = image.png; path = "Бицепс сидя.png"; sourceTree = "<group>";};
@@ -121,6 +121,12 @@ A00000000000000000000065 = {isa = PBXGroup; path = "упражнения"; child
  A000000000000000000000D1 = {isa = PBXFileReference; lastKnownFileType = image.png; path = "Приседания с гантелью.png"; sourceTree = "<group>";};
  A000000000000000000000D3 = {isa = PBXFileReference; lastKnownFileType = image.png; path = "Трицепс с канатом.png"; sourceTree = "<group>";};
  A000000000000000000000C3 = {isa = PBXFileReference; lastKnownFileType = image.png; path = "Приседания со штангой.png"; sourceTree = "<group>";};
+ A000000000000000000000C4 = {isa = PBXFileReference; lastKnownFileType = image.png; path = "Жим ногами.png"; sourceTree = "<group>";};
+ A000000000000000000000C5 = {isa = PBXFileReference; lastKnownFileType = image.png; path = "Отжимания.png"; sourceTree = "<group>";};
+ A000000000000000000000C6 = {isa = PBXFileReference; lastKnownFileType = image.png; path = "Планка.png"; sourceTree = "<group>";};
+ A000000000000000000000C7 = {isa = PBXFileReference; lastKnownFileType = image.png; path = "Румынская тяга.png"; sourceTree = "<group>";};
+ A000000000000000000000C8 = {isa = PBXFileReference; lastKnownFileType = image.png; path = "Тяга гантели в наклоне.png"; sourceTree = "<group>";};
+ A000000000000000000000C9 = {isa = PBXFileReference; lastKnownFileType = image.png; path = "Жим штанги лёжа.png"; sourceTree = "<group>";};
  A00000000000000000000080 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "MetricsTests.swift"; sourceTree = "<group>";};
 		A00000000000000000000082 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "StoreIntegrationTests.swift"; sourceTree = "<group>";};
  A00000000000000000000020 = {isa = XCConfigurationList; buildConfigurations = (A00000000000000000000090,A00000000000000000000091,); defaultConfigurationIsVisible = 0; defaultConfigurationName = Release;};
