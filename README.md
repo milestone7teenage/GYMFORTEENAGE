@@ -17,6 +17,8 @@
 
 **[Открыть сайт приложения →](https://milestone7teenage.github.io/GYMFORTEENAGE/)**
 
+**[Скачать Gym For Teenage 1.7 →](https://github.com/milestone7teenage/GYMFORTEENAGE/releases/tag/1.7)**
+
 </div>
 
 ---
@@ -75,6 +77,10 @@ GitHub Actions на macOS проверяет проект, собирает и �
 **[Открыть последние запуски CI →](https://github.com/milestone7teenage/GYMFORTEENAGE/actions)**
 
 Неподписанный IPA — артефакт для дальнейшей подписи. Для установки на физическое устройство потребуется подходящая подпись приложения.
+
+## 📲 Скачать приложение
+
+Открой [релиз Gym For Teenage 1.7](https://github.com/milestone7teenage/GYMFORTEENAGE/releases/tag/1.7) и скачай `focus.ipa` в разделе **Assets**. Для установки на iPhone может потребоваться подпись IPA — проверь требования выбранного способа установки.
 
 ## 🗂 Структура проекта
 
