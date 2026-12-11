@@ -224,8 +224,8 @@ enum Catalog {
       var used = Set<UUID>()
       result.exercises = workout.exercises.enumerated().map { index, exercise in
           let match = session.exercises.first(where: { $0.slotID == exercise.slotID && !used.contains($0.id) })
-              ?? session.exercises.first(where: { $0.exerciseID == exercise.id && !used.contains($0.id) })
               ?? (session.exercises.indices.contains(index) && !used.contains(session.exercises[index].id) ? session.exercises[index] : nil)
+              ?? session.exercises.first(where: { $0.exerciseID == exercise.id && !used.contains($0.id) })
           guard var entry = match else {
               return ExerciseLog(slotID: exercise.slotID, exerciseID: exercise.id, actualID: exercise.id)
           }
@@ -269,8 +269,8 @@ enum Catalog {
      let updatedExercises = workout.exercises.enumerated().map { index, exercise -> ExerciseLog in
          let slotID = exercise.slotID
          let entryIndex = active.exercises.firstIndex(where: { $0.slotID == slotID && !usedEntries.contains($0.id) })
-             ?? active.exercises.firstIndex(where: { $0.exerciseID == exercise.id && !usedEntries.contains($0.id) })
              ?? (active.exercises.indices.contains(index) && !usedEntries.contains(active.exercises[index].id) ? index : nil)
+             ?? active.exercises.firstIndex(where: { $0.exerciseID == exercise.id && !usedEntries.contains($0.id) })
              ?? active.exercises.firstIndex(where: { $0.slotID == "\(workout.id)-\(index)" && !usedEntries.contains($0.id) })
          guard let entryIndex else {
            return ExerciseLog(slotID: slotID, exerciseID: exercise.id, actualID: exercise.id)
