@@ -106,7 +106,7 @@ jobs:
           fi
           xcodebuild test-without-building -project GymForTeenage.xcodeproj -scheme GymForTeenage -destination "id=$SIM_ID" -derivedDataPath build/DerivedData CODE_SIGNING_ALLOWED=YES CODE_SIGN_IDENTITY=- AD_HOC_CODE_SIGNING_ALLOWED=YES
       - name: Xcode static analysis
-        run: xcodebuild analyze -project GymForTeenage.xcodeproj -scheme GymForTeenage -destination 'generic/platform=iOS Simulator' CODE_SIGNING_ALLOWED=NO
+        run: xcodebuild analyze -project GymForTeenage.xcodeproj -scheme GymForTeenage -sdk iphonesimulator CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO
       - name: Archive without personal signing
         run: xcodebuild archive -project GymForTeenage.xcodeproj -scheme GymForTeenage -configuration Release -sdk iphoneos -archivePath build/GymForTeenage.xcarchive CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO
       - name: Package and inspect unsigned IPA
