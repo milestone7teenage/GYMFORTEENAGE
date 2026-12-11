@@ -9,6 +9,30 @@ import XCTest
   first.mutate{$0.current=2;$0.exercises[0].sets[0].weight="42.5";$0.exercises[0].sets[0].reps="9";$0.exercises[1].status="skipped"}
   let reopened=Store(fileURL:url);XCTAssertEqual(reopened.session?.current,2);XCTAssertEqual(reopened.session?.exercises[0].sets[0].weight,"42.5");XCTAssertEqual(reopened.session?.exercises[0].sets[0].reps,"9");XCTAssertEqual(reopened.session?.exercises[1].status,"skipped")
  }
+ func testSavedWorkoutOverrideRefreshesHomeWorkoutAndActiveSessionAcrossRestart() throws {
+  let url=tempURL();defer{try? FileManager.default.removeItem(at:url)}
+  let store=Store(fileURL:url)
+  let staleWorkout=store.trainingWorkouts[0]
+  _=store.current(staleWorkout)
+  store.mutate { $0.exercises[0].sets[0].weight="42" }
+
+  var plan=store.editableWorkouts[0]
+  plan.exercises[0]=CustomExercise(sourceID:"hammer",name:"Молотки",muscleGroup:"руки")
+  store.saveWorkout(plan)
+
+  let refreshed=store.trainingWorkouts[0]
+  XCTAssertEqual(refreshed.exercises[0].id,"hammer")
+  let active=store.current(staleWorkout)
+  XCTAssertEqual(active.exercises[0].exerciseID,"hammer")
+  XCTAssertEqual(active.exercises[0].actualID,"hammer")
+  XCTAssertEqual(active.exercises[0].sets[0].weight,"42")
+
+  let reopened=Store(fileURL:url)
+  XCTAssertEqual(reopened.trainingWorkouts[0].exercises[0].id,"hammer")
+  let resumed=reopened.current(staleWorkout)
+  XCTAssertEqual(resumed.exercises[0].actualID,"hammer")
+  XCTAssertEqual(resumed.exercises[0].sets[0].weight,"42")
+ }
  func testMeasurementsAndWaterRoundTrip() throws {
   let url=tempURL();defer{try? FileManager.default.removeItem(at:url)};let s=Store(fileURL:url)
   s.measures=[Measure(kind:"weight",value:61),Measure(kind:"height",value:171)];s.water=[WaterDay(day:s.today,ml:800)];s.save()

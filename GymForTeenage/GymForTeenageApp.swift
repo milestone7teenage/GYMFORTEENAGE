@@ -78,6 +78,7 @@ enum Catalog {
   func load(){ guard let d=try? Data(contentsOf:url) else{return}; do { let b=try JSONDecoder.iso.decode(Backup.self,from:d); try BackupValidator.validate(b); records=b.records;measures=b.measures;water=b.water;session=b.session;instructions=b.instructions;reminders=b.reminders;creatineLog=b.creatineLog ?? [:];creatineReminder=b.creatineReminder ?? false;creatineHour=b.creatineHour ?? 20;customWorkouts=b.customWorkouts ?? [];workoutOverrides=b.workoutOverrides;customExercises=b.customExercises } catch { persistenceAvailable=false; self.error="Не удалось прочитать локальные данные: \(error.localizedDescription)" } }
   var editableWorkouts: [CustomWorkout] { Catalog.workouts.enumerated().map { index, training in workoutOverrides[training.id] ?? CustomWorkout(id: Self.builtinIDs[index], sourceID: training.id, name: training.title, icon: Self.builtinIcons[index], exercises: training.exercises.map { CustomExercise(sourceID: $0.id, name: $0.title, muscleGroup: $0.muscleGroup, technique: TechniqueGuide.instruction(for: $0.id)) }) } + customWorkouts }
   var trainingWorkouts: [Training] { editableWorkouts.map { workout in Training(id: workout.sourceID ?? "custom-workout-\(workout.id.uuidString)", title: workout.name, exercises: workout.exercises.map { exercise in Exercise(id: exercise.sourceID ?? "custom-\(exercise.id.uuidString)", title: exercise.name, image: Catalog.all.first(where: { $0.id == exercise.sourceID })?.image ?? "", muscleGroup: exercise.muscleGroup) }) } }
+  func trainingWorkout(id: String) -> Training? { trainingWorkouts.first { $0.id == id } }
   func exercise(_ id: String) -> Exercise { if let item = Catalog.all.first(where: { $0.id == id }) { return item }; if let item = (editableWorkouts.flatMap(\.exercises) + customExercises).first(where: { $0.sourceID == id || "custom-\($0.id.uuidString)" == id }) { return Exercise(id: id, title: item.name, image: "", muscleGroup: item.muscleGroup) }; return Catalog.e(id) }
   func saveWorkout(_ workout: CustomWorkout) { if let sourceID=workout.sourceID { workoutOverrides[sourceID]=workout } else if let i=customWorkouts.firstIndex(where:{$0.id==workout.id}) { customWorkouts[i]=workout } else { customWorkouts.append(workout) }; save() }
   func saveExercise(_ exercise: CustomExercise) { if let i=customExercises.firstIndex(where:{$0.id==exercise.id}) { customExercises[i]=exercise } else { customExercises.append(exercise) }; save() }
@@ -88,7 +89,34 @@ enum Catalog {
   nonisolated static func parseDay(_ s:String)->Date? { let f=DateFormatter();f.dateFormat="yyyy-MM-dd";f.timeZone = .current;return f.date(from:s) }
   func addWater(){ guard todayML<3000 else{return}; if let i=water.firstIndex(where:{$0.day==today}){water[i].ml=min(3000,water[i].ml+200)}; UIImpactFeedbackGenerator(style:.soft).impactOccurred();save() }
   func current(_ workout:Training)->Session { 
-     if let s=session, s.workoutID == workout.id { return s }
+     let workout = trainingWorkout(id: workout.id) ?? workout
+     if var active = session, active.workoutID == workout.id {
+       let updatedExercises = workout.exercises.enumerated().map { index, exercise -> ExerciseLog in
+         let slotID = "\(workout.id)-\(index)"
+         guard var entry = active.exercises.first(where: { $0.slotID == slotID }) else {
+           return ExerciseLog(slotID: slotID, exerciseID: exercise.id, actualID: exercise.id)
+         }
+         let oldExerciseID = entry.exerciseID
+         entry.exerciseID = exercise.id
+         // Keep an in-session replacement, while following persistent plan changes
+         // for entries that still point at their original exercise.
+         if entry.actualID == oldExerciseID { entry.actualID = exercise.id }
+         return entry
+       }
+       let currentIndex = min(active.current, max(updatedExercises.count - 1, 0))
+       let changed = active.exercises.map(\.slotID) != updatedExercises.map(\.slotID)
+         || zip(active.exercises, updatedExercises).contains { pair in
+           pair.0.exerciseID != pair.1.exerciseID || pair.0.actualID != pair.1.actualID
+         }
+         || active.current != currentIndex
+       if changed {
+         active.exercises = updatedExercises
+         active.current = currentIndex
+         session = active
+         save()
+       }
+       return active
+     }
      let s=Session(workoutID:workout.id,exercises:workout.exercises.enumerated().map{ExerciseLog(slotID:"\(workout.id)-\($0.offset)",exerciseID:$0.element.id,actualID:$0.element.id)})
      session=s
      save()
