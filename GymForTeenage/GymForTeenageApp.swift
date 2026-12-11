@@ -196,6 +196,18 @@ enum Catalog {
               if !seen.insert(value.exercises[index].id).inserted { value.exercises[index].id = UUID() }
           }
           workoutOverrides[sourceID] = value
+          // Reconcile the in-progress workout at the moment its plan changes.
+          // Exercise slot IDs can change when an item is replaced, so map by the
+          // stable position as a fallback and keep the existing log (sets/status).
+          let updatedWorkout = trainingWorkout(id: sourceID)
+          if let updatedWorkout {
+              if let active = session, active.workoutID == sourceID {
+                  session = Self.reconciled(active, with: updatedWorkout)
+              }
+              if let active = activeSessions[sourceID] {
+                  activeSessions[sourceID] = Self.reconciled(active, with: updatedWorkout)
+              }
+          }
       } else {
           if Self.builtinIDs.contains(value.id) { value.id = UUID() }
           var seen = Set<UUID>()
@@ -206,6 +218,26 @@ enum Catalog {
           else { customWorkouts.append(value) }
       }
       save()
+  }
+  private static func reconciled(_ session: Session, with workout: Training) -> Session {
+      var result = session
+      var used = Set<UUID>()
+      result.exercises = workout.exercises.enumerated().map { index, exercise in
+          let match = session.exercises.first(where: { $0.slotID == exercise.slotID && !used.contains($0.id) })
+              ?? session.exercises.first(where: { $0.exerciseID == exercise.id && !used.contains($0.id) })
+              ?? (session.exercises.indices.contains(index) && !used.contains(session.exercises[index].id) ? session.exercises[index] : nil)
+          guard var entry = match else {
+              return ExerciseLog(slotID: exercise.slotID, exerciseID: exercise.id, actualID: exercise.id)
+          }
+          used.insert(entry.id)
+          let previousExerciseID = entry.exerciseID
+          entry.slotID = exercise.slotID
+          entry.exerciseID = exercise.id
+          if entry.actualID == previousExerciseID { entry.actualID = exercise.id }
+          return entry
+      }
+      result.current = result.exercises.isEmpty ? 0 : min(max(session.current, 0), result.exercises.count - 1)
+      return result
   }
   private static func stableUUID(for value: String) -> UUID {
       var first: UInt64 = 14_695_981_039_346_656_037
